@@ -27,6 +27,16 @@ export default handler(async (req, res) => {
   if (!isCron(req.headers.authorization)) throw new HttpError(401, 'לא מורשה');
   const sb = sbAdmin();
   const { data: wss } = await sb.from('gd_workspaces').select('id');
+  // Extra morning slots (see vercel.json): only the WhatsApp report, which sends at the hour set in Settings.
+  if (req.query?.job === 'wa') {
+    const wa: Record<string, unknown> = {};
+    for (const { id } of wss ?? []) {
+      try { wa[id] = metaCampaignsReady() ? await sendMetaYesterdayWhatsAppReport(id) : { sent: false, skippedReason: 'meta_not_configured' }; }
+      catch (e) { console.error('meta wa daily report failed', id, e); wa[id] = { error: (e as Error).message }; }
+    }
+    res.json({ ok: true, job: 'wa', result: wa });
+    return;
+  }
   const out: Record<string, unknown> = {};
   for (const { id } of wss ?? []) {
     const r: Record<string, unknown> = {};
@@ -52,7 +62,7 @@ export default handler(async (req, res) => {
           r.metaWhatsApp = await sendMetaYesterdayWhatsAppReport(id);
         } catch (we) {
           console.error('meta wa daily report failed', id, we);
-          r.metaWhatsApp = { error: true };
+          r.metaWhatsApp = { error: (we as Error).message };
         }
       }
     } catch (e) { console.error('meta agent cron failed', id, e); r.metaAgent = { error: true }; }

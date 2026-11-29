@@ -1196,6 +1196,8 @@ export async function sendMetaYesterdayWhatsAppReport(
     const dow = israelWeekday();
     if (!sched.days.includes(dow)) return { sent: false, skippedReason: `day_${dow}_not_scheduled` };
     if (sched.lastSentDate === today) return { sent: false, skippedReason: 'already_sent_today' };
+    // Honour the hour chosen in Settings (Israel time). The cron fires several times each morning.
+    if (israelHour() < sched.hour) return { sent: false, skippedReason: `before_${sched.hour}` };
   }
 
   const fallbackPhone = env('WHATSAPP_ALLOWED_NUMBERS')
@@ -1317,19 +1319,75 @@ ${JSON.stringify(payload)}`;
 
   text = text.slice(0, 3900);
 
-  await sendKapsoText(to, text);
+  // WhatsApp only allows free text within 24h of the person's last message. Outside that window Meta
+  // drops it silently (error 131047), so open with an approved template and send the full report on reply.
+  const open = await withinCustomerWindow(workspaceId, to);
+  let via: 'text' | 'template' = 'text';
+  if (open) await sendKapsoText(to, text);
+  else {
+    const tpl = env('KAPSO_REPORT_TEMPLATE');
+    if (!tpl) throw new HttpError(409, 'עברו 24 שעות מההודעה האחרונה שלך לבוט, ו-WhatsApp חוסם הודעה יזומה בלי תבנית מאושרת (KAPSO_REPORT_TEMPLATE)');
+    await sendKapsoTemplate(to, tpl, [`₪${Math.round(ov.totals.spend).toLocaleString('he-IL')}`, String(ov.totals.leads + ov.totals.messages)]);
+    await sbAdmin().from('gd_records').upsert({ id: `wa-report-${workspaceId}-${to}`, workspace_id: workspaceId, collection: 'wa_pending', data: { text }, updated_at: new Date().toISOString() });
+    via = 'template';
+  }
 
   try {
     await sbAdmin().from('gd_records').insert({
       id: crypto.randomUUID(),
       workspace_id: workspaceId,
       collection: 'wa_messages',
-      data: { direction: 'out', text, at: new Date().toISOString(), to, kind: 'meta_daily_report' },
+      data: { direction: 'out', text: via === 'text' ? text : `[תבנית ${env('KAPSO_REPORT_TEMPLATE')}] הדוח המלא יישלח אחרי תשובה`, at: new Date().toISOString(), to, kind: 'meta_daily_report', via },
     });
     if (!opts.forceTest) {
       await saveMetaWaSchedule(workspaceId, { lastSentDate: today, lastSentAt: new Date().toISOString() });
     }
   } catch { /* non-fatal */ }
 
-  return { sent: true, to, preview: text };
+  return { sent: true, to, preview: text, via } as any;
+}
+
+function israelHour(d = new Date()): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(d));
+}
+
+/** True when the person wrote to the bot in the last ~23.5 hours (WhatsApp's customer-service window). */
+async function withinCustomerWindow(workspaceId: string, phone: string): Promise<boolean> {
+  const { data } = await sbAdmin()
+    .from('gd_records')
+    .select('created_at, data')
+    .eq('workspace_id', workspaceId)
+    .eq('collection', 'wa_messages')
+    .gte('created_at', new Date(Date.now() - 23.5 * 3600e3).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(60);
+  return (data ?? []).some((r: any) => r.data?.direction === 'in' && String(r.data?.from || '') === phone);
+}
+
+/** Template name may carry a language: "morning_report" or "morning_report:he". Body params fill {{1}}, {{2}}… */
+async function sendKapsoTemplate(to: string, spec: string, params: string[]) {
+  const [name, lang = 'he'] = spec.split(':');
+  const r = await fetch(`https://api.kapso.ai/meta/whatsapp/v24.0/${env('KAPSO_PHONE_NUMBER_ID')}/messages`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+    headers: { 'X-API-Key': env('KAPSO_API_KEY'), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to,
+      type: 'template',
+      template: { name, language: { code: lang }, ...(params.length ? { components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] } : {}) },
+    }),
+  });
+  if (!r.ok) throw new HttpError(502, `שליחת תבנית וואטסאפ נכשלה (${r.status}): ${(await r.text()).slice(0, 200)}`);
+}
+
+/** A report that waited behind a template: hand it over (once) when the person replies. */
+export async function takePendingReport(workspaceId: string, phone: string): Promise<string | null> {
+  const id = `wa-report-${workspaceId}-${phone}`;
+  const { data } = await sbAdmin().from('gd_records').select('data, updated_at').eq('id', id).maybeSingle();
+  if (!data) return null;
+  await sbAdmin().from('gd_records').delete().eq('id', id);
+  if (Date.now() - new Date(data.updated_at).getTime() > 20 * 3600e3) return null;
+  return String((data.data as any)?.text || '') || null;
 }

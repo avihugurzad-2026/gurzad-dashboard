@@ -11,6 +11,7 @@ import {
   storeCreativeBuffer,
   type CreativeMediaAttachment,
 } from './_lib/meta-creative.js';
+import { takePendingReport } from './_lib/meta-campaigns.js';
 import { ruleBasedReply } from '../shared/agent.js';
 import { notifyEvent } from './_lib/push.js';
 
@@ -226,6 +227,14 @@ async function processEvents(raw: Buffer, idemKey: string) {
     const inLog = { direction: 'in', text: msg.text?.body ?? `[${msg.type}]`, at: new Date().toISOString(), from };
     const { error: dup } = await sb.from('gd_records').insert({ id: logId, workspace_id: ws.id, collection: 'wa_messages', data: inLog });
     if (dup) { console.log('wa: log insert failed / duplicate', dup.message); continue; }
+
+    // The morning report went out as a template (outside the 24h window): this reply opens the window, so send it now.
+    const waitingReport = await takePendingReport(ws.id, from).catch(() => null);
+    if (waitingReport) {
+      await sendWhatsApp(from, waitingReport);
+      await sb.from('gd_records').insert({ id: `${logId}-rep`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: waitingReport, at: new Date().toISOString(), to: from, kind: 'meta_daily_report' } });
+      if (/^\s*(דוח|כן|שלח|תשלח|report|👍)\s*[.!]?\s*$/i.test(msg.text?.body ?? '')) continue; // the reply was just "send it"
+    }
 
     const history = await recentHistory(ws.id, from).catch(() => []);
     let reply: string;
