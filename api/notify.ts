@@ -1,7 +1,8 @@
-import { isCron, handler, HttpError, requireMember, sbAdmin } from './_lib/server.js';
+import { env, isCron, handler, HttpError, requireMember, safeEqual, sbAdmin } from './_lib/server.js';
 import { notifyWorkspace, pushReady, notifyEvent } from './_lib/push.js';
 import { mailAssigned, mailDueReminders, mailReady, mailTest } from './_lib/reminders.js';
 import { pushAll } from './_lib/google.js';
+import { ensureTemplatesThrottled, sendDueReminders } from './_lib/wa-reminders.js';
 import { metaCampaignsReady, runMetaDailyAgent, sendMetaYesterdayWhatsAppReport } from './_lib/meta-campaigns.js';
 
 // GET  (Vercel cron, daily ~07:10 Israel time, CRON_SECRET): phone pushes for new alerts, email reminders
@@ -24,6 +25,17 @@ export default handler(async (req, res) => {
     throw new HttpError(400, 'פעולה לא מוכרת');
   }
 
+  // Every few minutes from Supabase pg_cron (Vercel Hobby crons run at most daily): due WhatsApp reminders.
+  if (req.query?.job === 'reminders') {
+    const key = env('REMINDERS_KEY');
+    if (!key || !safeEqual(String(req.headers['x-reminders-key'] || ''), key)) throw new HttpError(401, 'לא מורשה');
+    const sent = await sendDueReminders();
+    const { data: ws0 } = await sbAdmin().from('gd_workspaces').select('id').order('created_at').limit(1).maybeSingle();
+    let templates: unknown = null;
+    try { if (ws0) templates = await ensureTemplatesThrottled(ws0.id); } catch (e) { templates = { error: (e as Error).message }; }
+    res.json({ ok: true, sent, templates });
+    return;
+  }
   if (!isCron(req.headers.authorization)) throw new HttpError(401, 'לא מורשה');
   const sb = sbAdmin();
   const { data: wss } = await sb.from('gd_workspaces').select('id');

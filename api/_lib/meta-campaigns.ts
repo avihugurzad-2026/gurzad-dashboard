@@ -1,5 +1,6 @@
 import crypto, { createHmac } from 'node:crypto';
 import { env, has, HttpError, israelDay, sbAdmin } from './server.js';
+import { REPORT_TEMPLATE, sendTemplate, withinCustomerWindow } from './wa-reminders.js';
 
 // Multi-account Meta Ads Campaign Manager & Daily AI Agent for Adigital (אדיג׳יטל).
 // Uses META_ADS_ACCESS_TOKEN (or falls back to META_ACCESS_TOKEN) against Meta Graph API.
@@ -1325,9 +1326,8 @@ ${JSON.stringify(payload)}`;
   let via: 'text' | 'template' = 'text';
   if (open) await sendKapsoText(to, text);
   else {
-    const tpl = env('KAPSO_REPORT_TEMPLATE');
-    if (!tpl) throw new HttpError(409, 'עברו 24 שעות מההודעה האחרונה שלך לבוט, ו-WhatsApp חוסם הודעה יזומה בלי תבנית מאושרת (KAPSO_REPORT_TEMPLATE)');
-    await sendKapsoTemplate(to, tpl, [`₪${Math.round(ov.totals.spend).toLocaleString('he-IL')}`, String(ov.totals.leads + ov.totals.messages)]);
+    const tpl = env('KAPSO_REPORT_TEMPLATE') || REPORT_TEMPLATE;
+    await sendTemplate(to, tpl, [`₪${Math.round(ov.totals.spend).toLocaleString('he-IL')}`, String(ov.totals.leads + ov.totals.messages)]);
     await sbAdmin().from('gd_records').upsert({ id: `wa-report-${workspaceId}-${to}`, workspace_id: workspaceId, collection: 'wa_pending', data: { text }, updated_at: new Date().toISOString() });
     via = 'template';
   }
@@ -1337,7 +1337,7 @@ ${JSON.stringify(payload)}`;
       id: crypto.randomUUID(),
       workspace_id: workspaceId,
       collection: 'wa_messages',
-      data: { direction: 'out', text: via === 'text' ? text : `[תבנית ${env('KAPSO_REPORT_TEMPLATE')}] הדוח המלא יישלח אחרי תשובה`, at: new Date().toISOString(), to, kind: 'meta_daily_report', via },
+      data: { direction: 'out', text: via === 'text' ? text : `[תבנית ${env('KAPSO_REPORT_TEMPLATE') || REPORT_TEMPLATE}] הדוח המלא יישלח אחרי לחיצה על "שלח דוח"`, at: new Date().toISOString(), to, kind: 'meta_daily_report', via },
     });
     if (!opts.forceTest) {
       await saveMetaWaSchedule(workspaceId, { lastSentDate: today, lastSentAt: new Date().toISOString() });
@@ -1349,37 +1349,6 @@ ${JSON.stringify(payload)}`;
 
 function israelHour(d = new Date()): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(d));
-}
-
-/** True when the person wrote to the bot in the last ~23.5 hours (WhatsApp's customer-service window). */
-async function withinCustomerWindow(workspaceId: string, phone: string): Promise<boolean> {
-  const { data } = await sbAdmin()
-    .from('gd_records')
-    .select('created_at, data')
-    .eq('workspace_id', workspaceId)
-    .eq('collection', 'wa_messages')
-    .gte('created_at', new Date(Date.now() - 23.5 * 3600e3).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(60);
-  return (data ?? []).some((r: any) => r.data?.direction === 'in' && String(r.data?.from || '') === phone);
-}
-
-/** Template name may carry a language: "morning_report" or "morning_report:he". Body params fill {{1}}, {{2}}… */
-async function sendKapsoTemplate(to: string, spec: string, params: string[]) {
-  const [name, lang = 'he'] = spec.split(':');
-  const r = await fetch(`https://api.kapso.ai/meta/whatsapp/v24.0/${env('KAPSO_PHONE_NUMBER_ID')}/messages`, {
-    method: 'POST',
-    signal: AbortSignal.timeout(10000),
-    headers: { 'X-API-Key': env('KAPSO_API_KEY'), 'content-type': 'application/json' },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      recipient_type: 'individual',
-      to,
-      type: 'template',
-      template: { name, language: { code: lang }, ...(params.length ? { components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] } : {}) },
-    }),
-  });
-  if (!r.ok) throw new HttpError(502, `שליחת תבנית וואטסאפ נכשלה (${r.status}): ${(await r.text()).slice(0, 200)}`);
 }
 
 /** A report that waited behind a template: hand it over (once) when the person replies. */

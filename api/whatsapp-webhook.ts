@@ -12,6 +12,7 @@ import {
   type CreativeMediaAttachment,
 } from './_lib/meta-creative.js';
 import { takePendingReport } from './_lib/meta-campaigns.js';
+import { snoozeLastReminder } from './_lib/wa-reminders.js';
 import { ruleBasedReply } from '../shared/agent.js';
 import { notifyEvent } from './_lib/push.js';
 
@@ -224,6 +225,9 @@ async function processEvents(raw: Buffer, idemKey: string) {
     const msgId = msg.id || msg.wamid || msg.kapso?.id || ev.id || idemKey || crypto.randomUUID();
     const logId = `wa-${msgId}`;
     console.log('wa: in', msg.type, 'id?', !!msg.id, 'keys', Object.keys(msg).join(','));
+    // Quick-reply buttons on templates arrive as 'button' / 'interactive': treat their label as typed text.
+    const buttonText: string = msg.button?.text ?? msg.interactive?.button_reply?.title ?? '';
+    if (buttonText && !msg.text) { msg.text = { body: buttonText }; msg.type = 'text'; }
     const inLog = { direction: 'in', text: msg.text?.body ?? `[${msg.type}]`, at: new Date().toISOString(), from };
     const { error: dup } = await sb.from('gd_records').insert({ id: logId, workspace_id: ws.id, collection: 'wa_messages', data: inLog });
     if (dup) { console.log('wa: log insert failed / duplicate', dup.message); continue; }
@@ -233,7 +237,14 @@ async function processEvents(raw: Buffer, idemKey: string) {
     if (waitingReport) {
       await sendWhatsApp(from, waitingReport);
       await sb.from('gd_records').insert({ id: `${logId}-rep`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: waitingReport, at: new Date().toISOString(), to: from, kind: 'meta_daily_report' } });
-      if (/^\s*(דוח|כן|שלח|תשלח|report|👍)\s*[.!]?\s*$/i.test(msg.text?.body ?? '')) continue; // the reply was just "send it"
+      if (/^\s*(שלח דוח|דוח|כן|שלח|תשלח|report|👍)\s*[.!]?\s*$/i.test(msg.text?.body ?? '')) continue; // the reply was just "send it"
+    }
+    // Buttons on the reminder template.
+    if (buttonText === 'בוצע ✅' || buttonText === 'הזכר שוב בעוד שעה') {
+      const ack = buttonText === 'בוצע ✅' ? 'מעולה, סימנתי ✅' : (await snoozeLastReminder(ws.id, from)) ?? 'לא מצאתי תזכורת לדחות.';
+      await sendWhatsApp(from, ack);
+      await sb.from('gd_records').insert({ id: `${logId}-r`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: ack, at: new Date().toISOString(), to: from } });
+      continue;
     }
 
     const history = await recentHistory(ws.id, from).catch(() => []);
@@ -307,6 +318,7 @@ async function processEvents(raw: Buffer, idemKey: string) {
               () => sendWhatsApp(from, 'רגע, ה-AI עמוס כרגע. אני ממשיך לנסות ואענה ברגע שזה יעבור ⏳'),
               () =>
                 geminiAgentReply(body, db, history.slice(0, -1), ws.id, {
+                  waPhone: from,
                   onAttachments: (atts) => outAttachments.push(...atts),
                 }),
             );
