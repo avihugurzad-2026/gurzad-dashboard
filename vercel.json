@@ -68,55 +68,5 @@
         }
       ]
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/status-check",
-      "schedule": "0 5 * * *"
-    },
-    {
-      "path": "/api/notify",
-      "schedule": "10 5 * * *"
-    },
-    {
-      "path": "/api/integrations",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=4",
-      "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=5",
-      "schedule": "0 5 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=6",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=7",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=8",
-      "schedule": "0 8 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=9",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/notify?job=wa&slot=10",
-      "schedule": "0 10 * * *"
-    },
-    {
-      "path": "/api/notify?job=meta_warm",
-      "schedule": "30 3 * * *"
-    },
-    {
-      "path": "/api/notify?job=meta_warm&slot=noon",
-      "schedule": "0 11 * * *"
-    }
   ]
 }
