@@ -200,6 +200,32 @@ const fmtMoney = (v: number | null | undefined, c = 'ILS', hide = false) =>
 
 const isoAgo = (back: number) => new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
 
+
+/* Last loaded data, shown instantly while fresh data loads (or when loading fails). Browser copy first, then the server's. */
+const LS = (url: string) => `gd-metacache:${url}`;
+function readLocal<T>(url: string): { data: T; at: string } | null {
+  try { const raw = localStorage.getItem(LS(url)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function writeLocal(url: string, data: unknown) {
+  try { localStorage.setItem(LS(url), JSON.stringify({ data, at: new Date().toISOString() })); } catch { /* quota or private mode */ }
+}
+type Swr<T> = { data?: T; loading: boolean; error?: string; staleAt?: string };
+function loadWithLastKnown<T>(url: string, set: (fn: (s: Swr<T>) => Swr<T>) => void, isAlive: () => boolean) {
+  let gotFresh = false;
+  const local = readLocal<T>(url);
+  if (local) set((s) => ({ ...s, data: local.data, staleAt: local.at }));
+  else {
+    api<any>(`${url}&cached=1`)
+      .then((c) => { if (isAlive() && !gotFresh && c && c.cached !== null) set((s) => (s.data && !s.staleAt ? s : { ...s, data: c as T, staleAt: c.cachedAt })); })
+      .catch(() => null);
+  }
+  api<T>(url)
+    .then((data) => { gotFresh = true; if (!isAlive()) return; writeLocal(url, data); set(() => ({ data, loading: false })); })
+    .catch((e) => isAlive() && set((s) => ({ ...s, loading: false, error: e.message })));
+}
+export const lastLoadedLabel = (iso?: string) =>
+  iso ? new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '';
+
 export function isAdigitalBusiness(b?: { id?: string; name?: string; kind?: string } | null) {
   if (!b) return false;
   if (b.id === 'biz-adigital') return true;
@@ -223,7 +249,7 @@ export function MetaCampaignsPage() {
 
   const [filter, setFilter] = useState<'all' | 'alert' | 'winner' | 'idle'>('all');
   const [query, setQuery] = useState('');
-  const [state, setState] = useState<{ data?: OverviewPayload; loading: boolean; error?: string }>({ loading: true });
+  const [state, setState] = useState<Swr<OverviewPayload>>({ loading: true });
   const [tick, setTick] = useState(0);
   const [runningAgent, setRunningAgent] = useState(false);
   const [busyRecId, setBusyRecId] = useState<string | null>(null);
@@ -243,10 +269,9 @@ export function MetaCampaignsPage() {
       return;
     }
     let alive = true;
-    setState((s) => ({ ...s, loading: true, error: undefined }));
-    api<OverviewPayload>(overviewUrl)
-      .then((data) => alive && setState({ data, loading: false }))
-      .catch((e) => alive && setState({ error: e.message, loading: false }));
+    // Keep what's on screen for the same range (refresh); a new range starts from its own last-known copy.
+    setState((s) => ({ ...s, data: tick && s.data ? s.data : undefined, staleAt: tick ? s.staleAt : undefined, loading: true, error: undefined }));
+    loadWithLastKnown<OverviewPayload>(overviewUrl, setState, () => alive);
     return () => { alive = false; };
   }, [overviewUrl, tick]);
 
@@ -450,6 +475,18 @@ export function MetaCampaignsPage() {
           </div>
         )}
       </div>
+
+      {d && (state.staleAt || (state.error && !state.loading) || state.loading) && !DEMO && (
+        <div className="meta row" style={{ gap: 8, margin: '4px 4px 12px', alignItems: 'center' }}>
+          {state.loading ? <RefreshCw size={13} className="spin" /> : <AlertTriangle size={13} />}
+          {state.loading
+            ? `מציג נתונים מ-${lastLoadedLabel(state.staleAt) || 'הטעינה הקודמת'} · מתעדכן…`
+            : state.error
+              ? `לא הצלחנו לרענן (${state.error}). מציג נתונים מ-${lastLoadedLabel(state.staleAt) || 'הטעינה הקודמת'}`
+              : ''}
+          {!state.loading && state.error && <button className="btn btn-ghost btn-sm" onClick={reload}>נסה שוב</button>}
+        </div>
+      )}
 
       {state.loading && !d && (
         <div className="grid">
@@ -941,7 +978,7 @@ function ClientDetailSheet({
   const [until, setUntil] = useState(() => isoAgo(0));
   const [tab, setTab] = useState<'daily' | 'ads' | 'campaigns'>('daily');
   const [metric, setMetric] = useState<DailyMetricKey>('leads');
-  const [state, setState] = useState<{ data?: AccountDetailPayload; loading: boolean; error?: string }>({ loading: false });
+  const [state, setState] = useState<Swr<AccountDetailPayload>>({ loading: false });
   const [tick, setTick] = useState(0);
   const [busyAd, setBusyAd] = useState<string | null>(null);
 
@@ -963,14 +1000,12 @@ function ClientDetailSheet({
       return;
     }
     let alive = true;
-    setState((s) => ({ ...s, loading: true, error: undefined }));
+    setState(() => ({ loading: true }));
     const q =
       range === 'custom'
         ? `/api/marketing?source=campaigns_account&accountId=${account.accountId}&since=${since}&until=${until}`
         : `/api/marketing?source=campaigns_account&accountId=${account.accountId}&days=${range}`;
-    api<AccountDetailPayload>(q)
-      .then((data) => alive && setState({ data, loading: false }))
-      .catch((e) => alive && setState({ error: e.message, loading: false }));
+    loadWithLastKnown<AccountDetailPayload>(q, setState, () => alive);
     return () => { alive = false; };
   }, [account, range, since, until, tick]);
 
@@ -1035,7 +1070,9 @@ function ClientDetailSheet({
           </div>
         )}
 
-        {state.error && (
+        {d && state.loading && state.staleAt && <div className="meta row" style={{ gap: 6, marginBottom: 8 }}><RefreshCw size={13} className="spin" />מציג נתונים מ-{lastLoadedLabel(state.staleAt)} · מתעדכן…</div>}
+        {d && state.error && <div className="meta row" style={{ gap: 6, marginBottom: 8 }}><AlertTriangle size={13} />לא הצלחנו לרענן. מציג נתונים מ-{lastLoadedLabel(state.staleAt) || 'הטעינה הקודמת'}</div>}
+        {state.error && !d && (
           <Empty icon={AlertTriangle} title="שגיאה בטעינת הלקוח" text={state.error} action={<button className="btn btn-soft btn-sm" onClick={() => setTick((t) => t + 1)}>נסה שוב</button>} />
         )}
 

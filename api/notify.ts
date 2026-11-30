@@ -3,7 +3,19 @@ import { notifyWorkspace, pushReady, notifyEvent } from './_lib/push.js';
 import { mailAssigned, mailDueReminders, mailReady, mailTest } from './_lib/reminders.js';
 import { pushAll } from './_lib/google.js';
 import { ensureTemplatesThrottled, sendDueReminders } from './_lib/wa-reminders.js';
+import { warmMetaSnapshots } from './_lib/meta-campaigns.js';
 import { metaCampaignsReady, runMetaDailyAgent, sendMetaYesterdayWhatsAppReport } from './_lib/meta-campaigns.js';
+
+export const maxDuration = 300; // the daily Meta warm-up loads many ranges
+
+/** Last time each scheduled job ran, for the health check in Settings → חיבורים. */
+async function heartbeat(job: string) {
+  try {
+    const sb = sbAdmin();
+    const { data: ws } = await sb.from('gd_workspaces').select('id').order('created_at').limit(1).maybeSingle();
+    if (ws) await sb.from('gd_records').upsert({ id: `heartbeat-${job}`, workspace_id: ws.id, collection: 'sys_heartbeat', data: { job, at: new Date().toISOString() }, updated_at: new Date().toISOString() });
+  } catch { /* never fail a job on this */ }
+}
 
 // GET  (Vercel cron, daily ~07:10 Israel time, CRON_SECRET): phone pushes for new alerts, email reminders
 //      for tasks/events N days ahead, and the daily dashboard → Google Calendar sync.
@@ -33,12 +45,21 @@ export default handler(async (req, res) => {
     const { data: ws0 } = await sbAdmin().from('gd_workspaces').select('id').order('created_at').limit(1).maybeSingle();
     let templates: unknown = null;
     try { if (ws0) templates = await ensureTemplatesThrottled(ws0.id); } catch (e) { templates = { error: (e as Error).message }; }
+    await heartbeat('reminders');
     res.json({ ok: true, sent, templates });
     return;
   }
   if (!isCron(req.headers.authorization)) throw new HttpError(401, 'לא מורשה');
   const sb = sbAdmin();
   const { data: wss } = await sb.from('gd_workspaces').select('id');
+  // Daily (see vercel.json): load every Meta range + active clients so the campaigns page always has recent data.
+  if (req.query?.job === 'meta_warm') {
+    const out: Record<string, unknown> = {};
+    for (const { id } of wss ?? []) { try { out[id] = await warmMetaSnapshots(id); } catch (e) { out[id] = { error: (e as Error).message }; } }
+    await heartbeat('meta_warm');
+    res.json({ ok: true, job: 'meta_warm', result: out });
+    return;
+  }
   // Extra morning slots (see vercel.json): only the WhatsApp report, which sends at the hour set in Settings.
   if (req.query?.job === 'wa') {
     const wa: Record<string, unknown> = {};
@@ -46,6 +67,7 @@ export default handler(async (req, res) => {
       try { wa[id] = metaCampaignsReady() ? await sendMetaYesterdayWhatsAppReport(id) : { sent: false, skippedReason: 'meta_not_configured' }; }
       catch (e) { console.error('meta wa daily report failed', id, e); wa[id] = { error: (e as Error).message }; }
     }
+    await heartbeat('wa');
     res.json({ ok: true, job: 'wa', result: wa });
     return;
   }
@@ -85,6 +107,7 @@ export default handler(async (req, res) => {
   // housekeeping: used/expired login codes older than a day, mail log older than 60 days
   await sb.from('gd_otp').delete().lt('expires_at', new Date(Date.now() - 864e5).toISOString());
   await sb.from('gd_notify_log').delete().eq('level', 'mail').lt('last_sent_at', new Date(Date.now() - 60 * 864e5).toISOString());
+  await heartbeat('daily');
   res.json({ ok: true, workspaces: (wss ?? []).length, result: out, google });
 });
 
