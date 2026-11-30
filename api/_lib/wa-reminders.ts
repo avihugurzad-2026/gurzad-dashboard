@@ -195,13 +195,13 @@ export async function sendDueReminders() {
 }
 
 /** Run ensureTemplates at most once an hour until every template is approved. */
-export async function ensureTemplatesThrottled(workspaceId: string) {
+export async function ensureTemplatesThrottled(workspaceId: string, force = false) {
   const sb = sbAdmin();
   const id = `wa-templates-${workspaceId}`;
   const { data } = await sb.from('gd_records').select('data, updated_at').eq('id', id).maybeSingle();
   const st = (data?.data ?? {}) as Record<string, string>;
   const allOk = TEMPLATES.every((t) => st[t.name] === 'APPROVED');
-  if (data && (allOk || Date.now() - new Date(data.updated_at).getTime() < 3600e3)) return st;
+  if (!force && data && (allOk || Date.now() - new Date(data.updated_at).getTime() < 3600e3)) return st;
   const next = await ensureTemplates();
   await sb.from('gd_records').upsert({ id, workspace_id: workspaceId, collection: 'wa_meta', data: next, updated_at: new Date().toISOString() });
   return next;

@@ -58,7 +58,8 @@ function useKapsoHook() {
 }
 const conn = (ok?: boolean) => ok ? <Badge kind="pos">מחובר</Badge> : <Badge>לא מחובר</Badge>;
 
-type DeepCheck = { state: 'ok' | 'warn' | 'error' | 'off'; detail: string };
+type DeepFix = { label: string; to?: string; href?: string; action?: 'google' | 'kapso_hook' | 'templates_retry' | 'meta_warm' };
+type DeepCheck = { state: 'ok' | 'warn' | 'error' | 'off'; detail: string; fix?: DeepFix };
 /** Owner: a real test of each connection (/api/health?deep=1), not just "is the key set". */
 function useDeepHealth() {
   const [d, setD] = useState<Record<string, DeepCheck> | null | undefined>(undefined);
@@ -70,6 +71,24 @@ function useDeepHealth() {
   };
   useEffect(() => { run(); }, []);
   return { d, busy, run };
+}
+function FixButton({ fix, onDone, google, hook }: { fix: DeepFix; onDone: () => void; google: ReturnType<typeof useGoogle>; hook: ReturnType<typeof useKapsoHook> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const cls = 'btn btn-primary btn-sm';
+  if (fix.to) return <Link to={fix.to} className={cls} onClick={() => { if (fix.to!.includes('#')) setTimeout(() => document.getElementById(fix.to!.split('#')[1])?.scrollIntoView({ behavior: 'smooth' }), 50); }}>{fix.label}</Link>;
+  if (fix.href) return <a href={fix.href} target="_blank" rel="noreferrer" className={cls}>{fix.label}</a>;
+  const run = async () => {
+    setBusy(true);
+    try {
+      if (fix.action === 'google') { await google.connect(); return; }
+      if (fix.action === 'kapso_hook') { await hook.register(); toast('Kapso מחובר עכשיו לכתובת הזו'); }
+      if (fix.action === 'templates_retry') { await api('/api/notify', { body: { action: 'templates_retry' } }); toast('נשלח שוב לאישור מטא'); }
+      if (fix.action === 'meta_warm') { await api('/api/notify', { body: { action: 'meta_warm' } }); toast('הטעינה התחילה, תסתיים בעוד כמה דקות'); }
+      onDone();
+    } catch (e: any) { toast(e.message || 'משהו השתבש'); } finally { setBusy(false); }
+  };
+  return <button className={cls} disabled={busy} onClick={run}>{busy ? 'רגע…' : fix.label}</button>;
 }
 const worst = (cs: (DeepCheck | undefined)[]) => {
   const order = ['error', 'warn', 'off', 'ok'];
@@ -728,6 +747,7 @@ export function SettingsPage() {
                   {deep.d && r.keys?.map((k) => deep.d![k] && <div key={k} className="meta" style={{ marginTop: 4, color: deep.d![k].state === 'error' ? 'var(--neg)' : deep.d![k].state === 'warn' ? 'var(--warn, var(--ink-2))' : undefined }}><bdi>{deep.d![k].detail}</bdi></div>)}
                   <div className="meta ltr" style={{ marginTop: 4, textAlign: 'right', wordBreak: 'break-word' }}>{r.env}</div></div>
                 <div className="li-end" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                  {deep.d && r.keys?.map((k) => deep.d![k]?.fix).filter((f, i, a) => f && a.findIndex((x) => x?.label === f.label) === i).map((f) => <FixButton key={f!.label} fix={f!} onDone={deep.run} google={google} hook={hook} />)}
                   {deep.d && r.keys ? deepBadge(worst(r.keys.map((k) => deep.d![k])), r.ok) : deep.d === undefined && !DEMO ? <span className="meta">בודק…</span> : conn(r.ok)}
                   {r.to && <Link to={r.to} className="meta" style={{ textDecoration: 'underline' }}>{r.action}</Link>}
                 </div>
@@ -753,7 +773,7 @@ export function SettingsPage() {
         </div>
       </Stagger>
 
-      <BizSettings />
+      <div id="biz" style={{ scrollMarginTop: 80 }}><BizSettings /></div>
 
       <div className="card-head" style={{ marginTop: 28, marginBottom: 12, padding: '0 4px' }}><div><h2>יומן ותזכורות</h2><div className="sub">היומן של Google, והמיילים שנשלחים לאנשים שצוותו למשימות</div></div></div>
       <Stagger className="grid">

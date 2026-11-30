@@ -7,7 +7,7 @@ export default handler(async (req, res) => {
   if (req.query?.deep === '1') {
     const me = await requireMember(req);
     if (me.role !== 'owner') throw new HttpError(403, 'רק הבעלים');
-    res.json(await deepHealth(me.workspaceId, me.user.id));
+    res.json(await deepHealth(me.workspaceId, me.user.id, String(req.headers['x-forwarded-host'] || req.headers.host || '')));
     return;
   }
   res.json({

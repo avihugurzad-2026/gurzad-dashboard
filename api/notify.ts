@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { env, isCron, handler, HttpError, requireMember, safeEqual, sbAdmin } from './_lib/server.js';
 import { notifyWorkspace, pushReady, notifyEvent } from './_lib/push.js';
 import { mailAssigned, mailDueReminders, mailReady, mailTest } from './_lib/reminders.js';
@@ -22,6 +23,17 @@ async function heartbeat(job: string) {
 // POST { action: 'assigned', collection, id } (signed-in member): email the person just assigned.
 // POST { action: 'test', subject, body }      (owner): send the template to yourself.
 export default handler(async (req, res) => {
+  if (req.method === 'POST' && ['meta_warm', 'templates_retry'].includes(String(req.body?.action))) {
+    const me = await requireMember(req);
+    if (me.role !== 'owner') throw new HttpError(403, 'רק הבעלים');
+    if (req.body.action === 'meta_warm') {
+      waitUntil(warmMetaSnapshots(me.workspaceId).then(() => heartbeat('meta_warm')).catch((e) => console.error('manual warm', e)));
+      res.json({ ok: true, started: true });
+      return;
+    }
+    res.json({ ok: true, templates: await ensureTemplatesThrottled(me.workspaceId, true) });
+    return;
+  }
   if (req.method === 'POST') {
     const me = await requireMember(req);
     if (!mailReady()) throw new HttpError(503, 'שירות המייל לא מוגדר');
