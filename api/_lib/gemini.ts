@@ -17,6 +17,7 @@ import {
   reviseCreativeDraft,
   type CreativeMediaAttachment,
 } from './meta-creative.js';
+import { execReminderTool, israelNowLabel, WA_REMINDER_TOOLS } from './wa-reminders.js';
 
 const MODELS = () => [env('GEMINI_MODEL') || 'gemini-3.8-flash', 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i);
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -320,7 +321,7 @@ export async function geminiAgentReply(
   db: AgentData,
   history: { role: 'user' | 'model'; text: string }[] = [],
   workspaceId?: string,
-  opts?: { referencePath?: string | null; onAttachments?: (atts: CreativeMediaAttachment[]) => void; scope?: AgentScope },
+  opts?: { referencePath?: string | null; onAttachments?: (atts: CreativeMediaAttachment[]) => void; scope?: AgentScope; waPhone?: string },
 ): Promise<string> {
   const contents: any[] = [...history.filter((h) => h.text).map((h) => ({ role: h.role, parts: [{ text: h.text }] })), { role: 'user', parts: [{ text }] }];
   // Gemini requires the conversation to start with a user turn.
@@ -329,7 +330,8 @@ export async function geminiAgentReply(
   const metaAllowed = scope ? Boolean(scope.allowMeta) : true;
   const metaEnabled = Boolean(metaAllowed && workspaceId && metaCampaignsReady());
   const baseTools = toolsForScope(scope);
-  const allTools = metaEnabled ? [...baseTools, ...META_WA_TOOLS] : baseTools;
+  const waPhone = workspaceId && opts?.waPhone ? opts.waPhone : '';
+  const allTools = [...baseTools, ...(metaEnabled ? META_WA_TOOLS : []), ...(waPhone ? WA_REMINDER_TOOLS : [])];
   const activeDraft = metaEnabled && workspaceId ? await getActiveCreativeDraft(workspaceId).catch(() => null) : null;
   const draftHint = activeDraft
     ? `\n\n[סטטוס טיוטת מודעה פעילה כרגע: לקוח=${activeDraft.accountName || 'לא נבחר'}, כותרת="${activeDraft.headline}", טקסט="${activeDraft.primaryText.slice(0, 120)}...", יש פיד=${!!activeDraft.feedPath}, יש סטורי=${!!activeDraft.storyPath}${activeDraft.adsetName ? `, סט מודעות=${activeDraft.adsetName}` : ''}]`
@@ -347,9 +349,12 @@ export async function geminiAgentReply(
 - כשעונים על קמפיינים במטא: ענה בצורה חכמה, מעמיקה ומעוצבת לוואטסאפ — עם *כותרות מודגשות*, אמוג׳ים מדויקים (📊 🔥 ⚠️ ✅ 🎯 💡 💰 🎨 🚀), תובנות עסקיות אמיתיות והמלצות קונקרטיות ממוספרות (1️⃣ 2️⃣ 3️⃣). אחרי ביצוע פעולה במטא ציין תמיד את האימות החי שהתקבל (לפני -> אחרי ✅).${draftHint}`
     : basePrompt;
 
+  const reminderHint = waPhone
+    ? `\n\nעכשיו בישראל: ${israelNowLabel()}. אתה יכול לשלוח הודעות יזומות בווטסאפ: כשמבקשים "תזכיר לי…" עם זמן, קבע תזכורת עם schedule_whatsapp_reminder (שעון ישראל) ואשר את המועד המדויק. אל תגיד שאין לך אפשרות לשלוח הודעה בשעה מסוימת.`
+    : '';
   for (let round = 0; round < 4; round++) {
     const out = await call({
-      systemInstruction: { parts: [{ text: systemText }] },
+      systemInstruction: { parts: [{ text: systemText + reminderHint }] },
       ...(allTools.length ? { tools: [{ functionDeclarations: allTools }] } : {}),
       contents,
     });
@@ -362,7 +367,10 @@ export async function geminiAgentReply(
       const fnName = c.functionCall.name;
       const fnArgs = c.functionCall.args ?? {};
       let result: unknown;
-      if (metaEnabled && workspaceId && META_WA_TOOLS.some((t) => t.name === fnName)) {
+      if (waPhone && WA_REMINDER_TOOLS.some((t) => t.name === fnName)) {
+        try { result = await execReminderTool(workspaceId!, waPhone, fnName, fnArgs); }
+        catch (e: any) { result = { error: e.message || 'שגיאה בקביעת תזכורת' }; }
+      } else if (metaEnabled && workspaceId && META_WA_TOOLS.some((t) => t.name === fnName)) {
         try { result = await execMetaWaTool(workspaceId, fnName, fnArgs, opts); }
         catch (e: any) { result = { error: e.message || 'שגיאה בפעולת Meta Ads' }; }
       } else {
