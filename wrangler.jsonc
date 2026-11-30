@@ -23,8 +23,8 @@
     "node:dns/promises": "./cloudflare/shims/dns.ts"
   },
   // One trigger; worker.ts maps the minute to the same jobs as vercel.json.
-  // Jobs only log (dry run) until CRONS_ENABLED is "1" — flip it at switchover, not before.
+  // Scheduled jobs run here since the 2026-11-30 switchover (vercel.json has no crons). Set "0" to dry-run.
   "triggers": { "crons": ["*/10 3-11 * * *"] },
-  "vars": { "CRONS_ENABLED": "0" },
+  "vars": { "CRONS_ENABLED": "1" },
   "observability": { "enabled": true }
 }

@@ -38,3 +38,9 @@ npm run build && npx wrangler deploy       # פריסה (או Workers Builds מ�
 ## מגבלות ידועות
 - תוכנית Free של Workers: 10ms CPU לבקשה. סוכן ה-AI, חימום מטא ועיבוד תמונות כנראה יחרגו; צפויה צורך בתוכנית Workers Paid ($5 לחודש).
 - `waitUntil` ב-Workers מוגבל ל-30 שניות אחרי התשובה (בוורסל עד 300). חימום מטא ידני עלול להיחתך; בקרון זה רץ ישירות.
+
+## Switchover (2026-11-30, approved by avihu)
+- Cloudflare is now the live host for scheduled jobs (`CRONS_ENABLED=1`); `vercel.json` has no crons any more.
+- Workers Builds deploys from `main`. Vercel keeps deploying `main` as a standby copy.
+- WhatsApp: pressing "חבר" in Settings on a host registers the Kapso webhook there and removes the registrations on every other host, so only one host answers.
+- Rollback: set `CRONS_ENABLED` to `"0"`, restore the `crons` block in `vercel.json`, press "חבר" on the Vercel URL, and point the `gd_wa_reminders` pg_cron job back at Vercel.

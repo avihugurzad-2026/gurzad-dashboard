@@ -130,13 +130,15 @@ async function setup(req: VercelRequest, res: any) {
   const hooks: any[] = list.data ?? list.whatsapp_webhooks ?? (Array.isArray(list) ? list : []);
   const urlOf = (h: any) => String(h.url ?? h.attributes?.url ?? '');
   const mine = hooks.find((h) => urlOf(h) === url);
-  if (req.method === 'POST' && !mine) {
-    // Replace an older registration of this same endpoint (e.g. without the bypass parameter).
-    for (const h of hooks.filter((h) => urlOf(h).split('?')[0] === url.split('?')[0])) {
+  if (req.method === 'POST') {
+    // Register here first, then drop the others, so no message falls in a gap.
+    if (!mine) await kapso(KAPSO_HOOKS(), { method: 'POST', body: JSON.stringify({ whatsapp_webhook: { url, events: ['whatsapp.message.received'], secret_key: webhookSecret(), active: true } }) });
+    // One live receiver only: drop every other registration of this endpoint, on this host or any other
+    // (Vercel, previews, Cloudflare), so each WhatsApp message is answered once. Pressing "חבר" on a host moves the bot there.
+    for (const h of hooks.filter((h) => h !== mine && /\/api\/whatsapp-webhook$/.test(urlOf(h).split('?')[0]))) {
       await fetch(`${KAPSO_HOOKS()}/${h.id}`, { method: 'DELETE', headers: { 'X-API-Key': env('KAPSO_API_KEY') } }).catch(() => null);
     }
-    await kapso(KAPSO_HOOKS(), { method: 'POST', body: JSON.stringify({ whatsapp_webhook: { url, events: ['whatsapp.message.received'], secret_key: webhookSecret(), active: true } }) });
-    res.json({ registered: true, created: true, url: url.split('?')[0] });
+    res.json({ registered: true, created: !mine, url: url.split('?')[0] });
     return;
   }
   res.json({ registered: !!mine, url: url.split('?')[0], bypass: has('VERCEL_AUTOMATION_BYPASS_SECRET') });
