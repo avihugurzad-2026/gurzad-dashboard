@@ -421,3 +421,25 @@ export async function scanReceiptText(text: string, targets: string[] = [], cats
   });
   return JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
 }
+
+/**
+ * A WhatsApp voice note (or any audio) → what the speaker said, in Hebrew, as plain text the agent can act on.
+ * Gemini takes the audio natively (inlineData); WhatsApp voice notes are OGG/Opus and usually well under 1 MB.
+ * Returns '' when nothing intelligible was said.
+ */
+export async function transcribeVoice(base64: string, mimeType: string): Promise<string> {
+  const out = await call({
+    contents: [{
+      role: 'user',
+      parts: [
+        { inlineData: { mimeType, data: base64 } },
+        { text: `זו הודעה קולית בוואטסאפ (בדרך כלל בעברית) שנשלחה לעוזר האישי של בעל הבית.
+תמלל בדיוק מה שנאמר, כטקסט רגיל בשפה שבה דיברו, כאילו הדובר הקליד את זה בעצמו: עם פיסוק, בלי חותמות זמן, בלי תיאור קולות ובלי הסברים.
+מספרים, סכומים, תאריכים ושעות כתוב בספרות (למשל ₪350, 14:30). אם לא נאמר שום דבר מובן, החזר מחרוזת ריקה.` },
+      ],
+    }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] } },
+  });
+  const raw = out.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '';
+  try { return String(JSON.parse(raw).text ?? '').trim(); } catch { return raw.trim(); }
+}

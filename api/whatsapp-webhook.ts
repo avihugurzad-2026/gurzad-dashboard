@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 import { env, handler, has, HttpError, recordsData, requireMember, sbAdmin, scopedRecordsData } from './_lib/server.js';
 import { waitUntil } from '@vercel/functions';
-import { GeminiBusy, geminiAgentReply, whileBusy } from './_lib/gemini.js';
+import { GeminiBusy, geminiAgentReply, transcribeVoice, whileBusy } from './_lib/gemini.js';
 import { downloadMedia, ingest, pickTarget, question, saveExpense, targets, type Receipt } from './_lib/receipts.js';
 import {
   createCreativeDraft,
@@ -230,9 +230,41 @@ async function processEvents(raw: Buffer, idemKey: string) {
     // Quick-reply buttons on templates arrive as 'button' / 'interactive': treat their label as typed text.
     const buttonText: string = msg.button?.text ?? msg.interactive?.button_reply?.title ?? '';
     if (buttonText && !msg.text) { msg.text = { body: buttonText }; msg.type = 'text'; }
-    const inLog = { direction: 'in', text: msg.text?.body ?? `[${msg.type}]`, at: new Date().toISOString(), from };
+    const inLog: Record<string, unknown> & { text: string } = { direction: 'in', text: msg.text?.body ?? `[${msg.type}]`, at: new Date().toISOString(), from };
     const { error: dup } = await sb.from('gd_records').insert({ id: logId, workspace_id: ws.id, collection: 'wa_messages', data: inLog });
     if (dup) { console.log('wa: log insert failed / duplicate', dup.message); continue; }
+
+    // Voice notes: Gemini listens to the audio and writes down what was said; from here on it is a typed message.
+    let heard = '';
+    if (msg.type === 'audio' || msg.type === 'voice') {
+      const audio = msg.audio ?? msg.voice ?? {};
+      let failure = 'לא הצלחתי לשמוע מה נאמר בהקלטה. אפשר להקליט שוב או לכתוב לי?';
+      try {
+        if (!has('GEMINI_API_KEY')) throw new Error('no GEMINI_API_KEY');
+        if (!audio.id) throw new Error('audio without media id');
+        const src = await downloadMedia(audio.id);
+        if (src.buf.length > 15e6) { failure = 'ההקלטה ארוכה מדי בשבילי. אפשר לשלוח הקלטה קצרה יותר?'; throw new Error('audio too large'); }
+        const mime = src.mime.startsWith('audio/') ? src.mime : String(audio.mime_type || 'audio/ogg').split(';')[0];
+        heard = await whileBusy(
+          () => sendWhatsApp(from, 'רגע, ה-AI עמוס כרגע. אני ממשיך לנסות לשמוע את ההקלטה ⏳'),
+          () => transcribeVoice(src.buf.toString('base64'), mime),
+        );
+      } catch (e) {
+        console.error('wa voice', e);
+        if (e instanceof GeminiBusy) failure = 'ה-AI לא זמין כבר כמה דקות ולא הצלחתי לשמוע את ההקלטה. אפשר לשלוח שוב בעוד כמה דקות.';
+      }
+      if (!heard) heard = String(msg.kapso?.transcript?.text ?? msg.kapso?.transcript ?? '').trim(); // Kapso's own transcript, if it sent one
+      if (!heard) {
+        await sendWhatsApp(from, failure);
+        await sb.from('gd_records').insert({ id: `${logId}-r`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: failure, at: new Date().toISOString(), to: from } });
+        continue;
+      }
+      console.log('wa: voice heard', heard.length, 'chars');
+      msg.type = 'text';
+      msg.text = { body: heard };
+      inLog.text = `🎤 ${heard}`;
+      await sb.from('gd_records').update({ data: { ...inLog, voice: true } }).eq('id', logId);
+    }
 
     // The morning report went out as a template (outside the 24h window): this reply opens the window, so send it now.
     const waitingReport = await takePendingReport(ws.id, from).catch(() => null);
@@ -311,7 +343,7 @@ async function processEvents(raw: Buffer, idemKey: string) {
           else reply = `לא הבנתי לאן לשייך. לענות במספר:\n${ts.map((x, i) => `${i + 1}. ${x.label}`).join('\n')}\nאו "בטל".`;
         }
       } else if (msg.type !== 'text' || !body) {
-        reply = 'אני מבין טקסט, תמונות רפרנס למודעות (עם כיתוב של הלקוח/הנחיות), תמונות של קבלות, קבצי PDF וקישורים לקבלות.';
+        reply = 'אני מבין טקסט, הודעות קוליות, תמונות רפרנס למודעות (עם כיתוב של הלקוח/הנחיות), תמונות של קבלות, קבצי PDF וקישורים לקבלות.';
       } else {
         if (!has('GEMINI_API_KEY')) reply = await ruleBasedReply(body, db);
         else {
@@ -352,6 +384,8 @@ async function processEvents(raw: Buffer, idemKey: string) {
         });
       }
     }
+    // Voice note: show what was heard first, so a mis-heard word is easy to spot and correct.
+    if (heard) reply = `🎤 _שמעתי:_ "${heard.length > 300 ? heard.slice(0, 300) + '…' : heard}"\n\n${reply}`;
     await sendWhatsApp(from, reply);
     await sb.from('gd_records').insert({ id: `${logId}-r`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: reply, at: new Date().toISOString(), to: from } });
     // Phone alert every time the agent answers, like a chat app.
