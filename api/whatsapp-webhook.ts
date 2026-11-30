@@ -240,8 +240,8 @@ async function processEvents(raw: Buffer, idemKey: string) {
       if (/^\s*(שלח דוח|דוח|כן|שלח|תשלח|report|👍)\s*[.!]?\s*$/i.test(msg.text?.body ?? '')) continue; // the reply was just "send it"
     }
     // Buttons on the reminder template.
-    if (buttonText === 'בוצע ✅' || buttonText === 'הזכר שוב בעוד שעה') {
-      const ack = buttonText === 'בוצע ✅' ? 'מעולה, סימנתי ✅' : (await snoozeLastReminder(ws.id, from)) ?? 'לא מצאתי תזכורת לדחות.';
+    if (buttonText === 'בוצע' || buttonText === 'בוצע ✅' || buttonText === 'הזכר שוב בעוד שעה') {
+      const ack = buttonText.startsWith('בוצע') ? 'מעולה, סימנתי ✅' : (await snoozeLastReminder(ws.id, from)) ?? 'לא מצאתי תזכורת לדחות.';
       await sendWhatsApp(from, ack);
       await sb.from('gd_records').insert({ id: `${logId}-r`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text: ack, at: new Date().toISOString(), to: from } });
       continue;

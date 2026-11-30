@@ -19,7 +19,7 @@ const TEMPLATES = [
     category: 'UTILITY',
     components: [
       { type: 'BODY', text: '⏰ תזכורת שביקשת: {{1}}. אפשר לסמן בכפתורים למטה.', example: { body_text: [['להוציא חשבונית לטוסום']] } },
-      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'בוצע ✅' }, { type: 'QUICK_REPLY', text: 'הזכר שוב בעוד שעה' }] },
+      { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'בוצע' }, { type: 'QUICK_REPLY', text: 'הזכר שוב בעוד שעה' }] },
     ],
   },
   {
