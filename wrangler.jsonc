@@ -1,0 +1,30 @@
+// Cloudflare Workers copy of the dashboard (Vercel stays production until switchover).
+// Build: `npm run build` (dist/), then `npx wrangler deploy`. Secrets: same names as on Vercel,
+// set with `wrangler secret put` or in the dashboard. See docs/v3/CLOUDFLARE.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gurzad-dashboard",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "images": { "binding": "IMAGES" },
+  "alias": {
+    "@vercel/functions": "./cloudflare/shims/vercel-functions.ts",
+    "web-push": "./cloudflare/shims/web-push.ts",
+    "sharp": "./cloudflare/shims/sharp.ts",
+    "node:dns/promises": "./cloudflare/shims/dns.ts"
+  },
+  // One trigger; worker.ts maps the minute to the same jobs as vercel.json.
+  // Jobs only log (dry run) until CRONS_ENABLED is "1" — flip it at switchover, not before.
+  "triggers": { "crons": ["*/10 3-11 * * *"] },
+  "vars": { "CRONS_ENABLED": "0" },
+  "observability": { "enabled": true }
+}
