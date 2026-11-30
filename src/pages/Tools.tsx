@@ -58,6 +58,31 @@ function useKapsoHook() {
 }
 const conn = (ok?: boolean) => ok ? <Badge kind="pos">מחובר</Badge> : <Badge>לא מחובר</Badge>;
 
+type DeepCheck = { state: 'ok' | 'warn' | 'error' | 'off'; detail: string };
+/** Owner: a real test of each connection (/api/health?deep=1), not just "is the key set". */
+function useDeepHealth() {
+  const [d, setD] = useState<Record<string, DeepCheck> | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (DEMO) { setD(null); return; }
+    setBusy(true);
+    try { setD(await api<Record<string, DeepCheck>>('/api/health?deep=1')); } catch { setD(null); } finally { setBusy(false); }
+  };
+  useEffect(() => { run(); }, []);
+  return { d, busy, run };
+}
+const worst = (cs: (DeepCheck | undefined)[]) => {
+  const order = ['error', 'warn', 'off', 'ok'];
+  return cs.filter(Boolean).sort((a, b) => order.indexOf(a!.state) - order.indexOf(b!.state))[0];
+};
+const deepBadge = (c?: DeepCheck, fallback?: boolean) => {
+  if (!c) return conn(fallback);
+  if (c.state === 'ok') return <Badge kind="pos">עובד</Badge>;
+  if (c.state === 'warn') return <Badge kind="warn">דורש טיפול</Badge>;
+  if (c.state === 'error') return <Badge kind="neg">תקלה</Badge>;
+  return <Badge>לא מחובר</Badge>;
+};
+
 /* ================= WhatsApp / Agent Chat ================= */
 export function WhatsApp() {
   const access = getAccess();
@@ -672,17 +697,19 @@ export function SettingsPage() {
   const dark = isDark();
   const monitors = useCollection('monitors');
   const trackedSites = monitors.filter((m) => m.kind === 'אתר' && m.site_key).length;
-  const rows: { icon: typeof Server; name: string; desc: string; env: string; ok: boolean; to?: string; action?: string }[] = [
-    { icon: Server, name: 'Supabase', desc: 'בסיס נתונים, משתמשים והרשאות, אחסון תמונות (טבלאות gd_*)', env: 'VITE_SUPABASE_URL · VITE_SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY', ok: !DEMO },
-    { icon: Mail, name: 'Resend', desc: 'שליחת קוד הכניסה (OTP) והזמנות במייל', env: 'RESEND_API_KEY · MAIL_FROM · OWNER_EMAIL', ok: !!health?.mail },
-    { icon: MessageCircle, name: 'Kapso · WhatsApp', desc: 'קבלה ושליחה של הודעות וואטסאפ לסוכן', env: 'KAPSO_API_KEY · KAPSO_PHONE_NUMBER_ID · KAPSO_WEBHOOK_SECRET', ok: !!health?.kapso, to: '/whatsapp', action: 'וואטסאפ' },
-    { icon: BellRing, name: 'התראות פוש', desc: 'התראות לטלפון מהאפליקציה המותקנת, כל בוקר ובזמן אמת כשאתר נופל', env: 'VAPID_PUBLIC_KEY · VAPID_PRIVATE_KEY · CRON_SECRET', ok: !!health?.push && !!health?.cron, to: '/notifications', action: 'התראות' },
-    { icon: ScanLine, name: 'Gemini', desc: 'הבנת שפה חופשית לסוכן וסריקת קבלות אוטומטית', env: 'GEMINI_API_KEY', ok: !!health?.gemini },
-    { icon: Megaphone, name: 'Meta · פייסבוק ואינסטגרם', desc: 'חשיפה ממומנת ואורגנית, קמפיינים, קליקים ועוקבים', env: 'META_ACCESS_TOKEN · META_AD_ACCOUNT_ID · META_PAGE_ID · META_APP_SECRET', ok: !!health?.meta, to: '/marketing', action: 'שיווק' },
-    { icon: Code2, name: 'מעקב אתרים והמרות (סקריפט הטמעה)', desc: `תנועה בזמן אמת, דפים, מקורות, מכשירים והמרות בכל אתר${trackedSites ? ` · ${trackedSites} אתרים עם קוד` : ''}`, env: '/api/t?s=<site_key>', ok: DEMO || !!health?.sites_tracker, to: '/marketing/sites', action: 'ניהול אתרים' },
-    { icon: BarChart3, name: 'Google Analytics & Search Console', desc: 'חיפושים בגוגל (קליקים, הופעות, מיקום) ונתוני GA4 משלימים', env: 'GOOGLE_SERVICE_ACCOUNT_JSON', ok: !!health?.google_analytics, to: '/marketing/sites', action: 'אתרים' },
-    { icon: CalendarDays, name: 'Google Calendar', desc: 'סנכרון דו־כיווני של אירועים ומשימות עם היומן האישי', env: 'GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET', ok: !!health?.google_calendar || !!google.status?.connected, to: '/planner', action: 'יומן' },
-    { icon: Plus, name: 'מערכות העסקים (Buyz, מורנינג)', desc: 'הכנסות שנמשכות אוטומטית לכל עסק. המפתחות מוזנים למטה, ב"העסקים שלי"', env: 'INTEGRATIONS_KEY', ok: !DEMO },
+  const deep = useDeepHealth();
+  const rows: { icon: typeof Server; name: string; desc: string; env: string; ok: boolean; to?: string; action?: string; keys?: string[] }[] = [
+    { icon: Server, name: 'Supabase', keys: ['supabase'], desc: 'בסיס נתונים, משתמשים והרשאות, אחסון תמונות (טבלאות gd_*)', env: 'VITE_SUPABASE_URL · VITE_SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY', ok: !DEMO },
+    { icon: Mail, name: 'Resend', keys: ['mail'], desc: 'שליחת קוד הכניסה (OTP) והזמנות במייל', env: 'RESEND_API_KEY · MAIL_FROM · OWNER_EMAIL', ok: !!health?.mail },
+    { icon: MessageCircle, name: 'Kapso · WhatsApp', keys: ['kapso', 'wa_templates'], desc: 'קבלה ושליחה של הודעות וואטסאפ לסוכן', env: 'KAPSO_API_KEY · KAPSO_PHONE_NUMBER_ID · KAPSO_WEBHOOK_SECRET', ok: !!health?.kapso, to: '/whatsapp', action: 'וואטסאפ' },
+    { icon: BellRing, name: 'התראות פוש', keys: ['push'], desc: 'התראות לטלפון מהאפליקציה המותקנת, כל בוקר ובזמן אמת כשאתר נופל', env: 'VAPID_PUBLIC_KEY · VAPID_PRIVATE_KEY · CRON_SECRET', ok: !!health?.push && !!health?.cron, to: '/notifications', action: 'התראות' },
+    { icon: ScanLine, name: 'Gemini', keys: ['gemini'], desc: 'הבנת שפה חופשית לסוכן וסריקת קבלות אוטומטית', env: 'GEMINI_API_KEY', ok: !!health?.gemini },
+    { icon: Megaphone, name: 'Meta · פייסבוק ואינסטגרם', keys: ['meta', 'meta_ads'], desc: 'חשיפה ממומנת ואורגנית, קמפיינים, קליקים ועוקבים', env: 'META_ACCESS_TOKEN · META_AD_ACCOUNT_ID · META_PAGE_ID · META_APP_SECRET', ok: !!health?.meta, to: '/marketing', action: 'שיווק' },
+    { icon: Code2, name: 'מעקב אתרים והמרות (סקריפט הטמעה)', keys: ['sites_tracker'], desc: `תנועה בזמן אמת, דפים, מקורות, מכשירים והמרות בכל אתר${trackedSites ? ` · ${trackedSites} אתרים עם קוד` : ''}`, env: '/api/t?s=<site_key>', ok: DEMO || !!health?.sites_tracker, to: '/marketing/sites', action: 'ניהול אתרים' },
+    { icon: BarChart3, name: 'Google Analytics & Search Console', keys: ['google_analytics'], desc: 'חיפושים בגוגל (קליקים, הופעות, מיקום) ונתוני GA4 משלימים', env: 'GOOGLE_SERVICE_ACCOUNT_JSON', ok: !!health?.google_analytics, to: '/marketing/sites', action: 'אתרים' },
+    { icon: CalendarDays, name: 'Google Calendar', keys: ['google_calendar'], desc: 'סנכרון דו־כיווני של אירועים ומשימות עם היומן האישי', env: 'GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET', ok: !!health?.google_calendar || !!google.status?.connected, to: '/planner', action: 'יומן' },
+    { icon: Clock, name: 'משימות מתוזמנות', desc: 'דוח בוקר, תזכורות בווטסאפ ובמייל, התראות וטעינת נתוני קמפיינים', env: 'CRON_SECRET · REMINDERS_KEY', ok: !!health?.cron, keys: ['cron'] },
+    { icon: Plus, name: 'מערכות העסקים (Buyz, מורנינג)', keys: ['business'], desc: 'הכנסות שנמשכות אוטומטית לכל עסק. המפתחות מוזנים למטה, ב"העסקים שלי"', env: 'INTEGRATIONS_KEY', ok: !DEMO },
   ];
   return (
     <>
@@ -692,14 +719,16 @@ export function SettingsPage() {
       </Stagger>
       <Stagger>
         <Card className="flush lg-8 md-12">
-          <div className="card-head" style={{ padding: '20px 20px 4px', marginBottom: 0 }}><div><h2>חיבורים</h2><div className="sub">מפתחות מוגדרים כמשתני סביבה בשרת (Vercel), לא נשמרים בדפדפן</div></div></div>
+          <div className="card-head" style={{ padding: '20px 20px 4px', marginBottom: 0 }}><div><h2>חיבורים</h2><div className="sub">{deep.d ? 'כל חיבור נבדק עכשיו מול השירות עצמו' : 'מפתחות מוגדרים כמשתני סביבה בשרת (Vercel), לא נשמרים בדפדפן'}</div></div>{!DEMO && <button className="btn btn-ghost btn-sm" disabled={deep.busy} onClick={deep.run}><RefreshCw size={14} />{deep.busy ? 'בודק…' : 'בדוק שוב'}</button>}</div>
           <div className="list">
             {rows.map((r) => (
               <div key={r.name} className="li" style={{ alignItems: 'flex-start', paddingBlock: 14 }}>
                 <span className="li-icon"><r.icon size={18} /></span>
-                <div className="li-main"><div className="li-title">{r.name}</div><div className="li-meta">{r.desc}</div><div className="meta ltr" style={{ marginTop: 4, textAlign: 'right', wordBreak: 'break-word' }}>{r.env}</div></div>
+                <div className="li-main"><div className="li-title">{r.name}</div><div className="li-meta">{r.desc}</div>
+                  {deep.d && r.keys?.map((k) => deep.d![k] && <div key={k} className="meta" style={{ marginTop: 4, color: deep.d![k].state === 'error' ? 'var(--neg)' : deep.d![k].state === 'warn' ? 'var(--warn, var(--ink-2))' : undefined }}><bdi>{deep.d![k].detail}</bdi></div>)}
+                  <div className="meta ltr" style={{ marginTop: 4, textAlign: 'right', wordBreak: 'break-word' }}>{r.env}</div></div>
                 <div className="li-end" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                  {conn(r.ok)}
+                  {deep.d && r.keys ? deepBadge(worst(r.keys.map((k) => deep.d![k])), r.ok) : deep.d === undefined && !DEMO ? <span className="meta">בודק…</span> : conn(r.ok)}
                   {r.to && <Link to={r.to} className="meta" style={{ textDecoration: 'underline' }}>{r.action}</Link>}
                 </div>
               </div>

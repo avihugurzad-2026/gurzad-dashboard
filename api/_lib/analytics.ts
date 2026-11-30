@@ -106,3 +106,6 @@ export async function siteReport(opts: { url?: string; ga?: string; gsc?: string
   cache.set(key, { at: Date.now(), data });
   return data;
 }
+
+/** Health check: can the service account get a Google token? */
+export const googleServiceTokenCheck = async () => { await token(); return true; };

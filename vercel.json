@@ -109,6 +109,14 @@
     {
       "path": "/api/notify?job=wa&slot=10",
       "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/notify?job=meta_warm",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/notify?job=meta_warm&slot=noon",
+      "schedule": "0 11 * * *"
     }
   ]
 }

@@ -1360,3 +1360,59 @@ export async function takePendingReport(workspaceId: string, phone: string): Pro
   if (Date.now() - new Date(data.updated_at).getTime() > 20 * 3600e3) return null;
   return String((data.data as any)?.text || '') || null;
 }
+
+/* ================= Last-loaded snapshots (shown instantly while fresh data loads) ================= */
+
+const snapId = (workspaceId: string, key: string) => `metasnap-${workspaceId}-${key}`.slice(0, 200);
+export const overviewSnapKey = (o: { days?: number; since?: string; until?: string }) => (o.since && o.until ? `ov:${o.since}:${o.until}` : `ov:${o.days ?? 7}`);
+export const accountSnapKey = (accountId: string, o: { days?: number; since?: string; until?: string }) =>
+  o.since && o.until ? `acc:${accountId}:${o.since}:${o.until}` : `acc:${accountId}:${o.days ?? 14}`;
+
+export async function saveMetaSnapshot(workspaceId: string, key: string, data: unknown) {
+  try {
+    await sbAdmin().from('gd_records').upsert({
+      id: snapId(workspaceId, key), workspace_id: workspaceId, collection: 'meta_snapshots',
+      data: { key, fetchedAt: new Date().toISOString(), payload: data }, updated_at: new Date().toISOString(),
+    });
+  } catch (e) { console.warn('meta snapshot save failed', key, e); }
+}
+
+export async function loadMetaSnapshot(workspaceId: string, key: string): Promise<{ fetchedAt: string; payload: any } | null> {
+  const { data } = await sbAdmin().from('gd_records').select('data').eq('id', snapId(workspaceId, key)).maybeSingle();
+  return data?.data ? (data.data as any) : null;
+}
+
+/** Daily cron: load every range of the overview and each active client's detail, so the page always has fresh data. */
+export async function warmMetaSnapshots(workspaceId: string, deadlineMs = 240_000) {
+  if (!metaCampaignsReady()) return { skipped: 'not_configured' };
+  const t0 = Date.now();
+  const done: string[] = [];
+  const failed: string[] = [];
+  let active: string[] = [];
+  for (const days of [7, 1, 14, 30, 3, 28]) {
+    if (Date.now() - t0 > deadlineMs) break;
+    try {
+      const ov: any = await campaignsOverview(workspaceId, { days, force: true });
+      await saveMetaSnapshot(workspaceId, overviewSnapKey({ days }), { ...ov, actionLogs: await listVerifiedActionLogs(workspaceId).catch(() => []) });
+      if (days === 30) active = (ov.accounts ?? []).filter((a: any) => a.spend > 0).map((a: any) => a.accountId);
+      done.push(`ov:${days}`);
+    } catch (e) { failed.push(`ov:${days}`); console.error('warm overview', days, e); }
+  }
+  for (const accountId of active) {
+    for (const days of [14, 7]) {
+      if (Date.now() - t0 > deadlineMs) break;
+      try {
+        const det = await campaignsAccountDetail(accountId, { days });
+        await saveMetaSnapshot(workspaceId, accountSnapKey(accountId, { days }), det);
+        done.push(`acc:${accountId}:${days}`);
+      } catch (e) { failed.push(`acc:${accountId}:${days}`); console.error('warm account', accountId, e); }
+    }
+  }
+  return { done: done.length, failed, ms: Date.now() - t0 };
+}
+
+/** Health check: is the ads token valid, and how many ad accounts does it see? */
+export async function metaAdsPing() {
+  const j = await graphReq('me/adaccounts', { fields: 'account_id', limit: '200' });
+  return (j.data ?? []).length as number;
+}

@@ -154,3 +154,6 @@ export async function metaReport(days: number): Promise<MetaReport> {
   cache.set(days, { at: Date.now(), data });
   return data;
 }
+
+/** Health check: is the marketing token valid? Returns the token owner's name. */
+export const metaPing = async () => String((await graph('me', { fields: 'name' })).name || 'OK');

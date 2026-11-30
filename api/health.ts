@@ -1,7 +1,15 @@
-import { handler, has, env } from './_lib/server.js';
+import { handler, has, env, requireMember, HttpError } from './_lib/server.js';
+import { deepHealth } from './_lib/health-deep.js';
 
 // Reports WHICH integrations are configured — never the values.
-export default handler(async (_req, res) => {
+export default handler(async (req, res) => {
+  // ?deep=1 (owner): really test each connection.
+  if (req.query?.deep === '1') {
+    const me = await requireMember(req);
+    if (me.role !== 'owner') throw new HttpError(403, 'רק הבעלים');
+    res.json(await deepHealth(me.workspaceId, me.user.id));
+    return;
+  }
   res.json({
     supabase: has('SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'),
     mail: has('RESEND_API_KEY', 'MAIL_FROM'),

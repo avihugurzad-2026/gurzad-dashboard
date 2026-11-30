@@ -1,8 +1,12 @@
 import { handler, HttpError, requireMember, sbAdmin } from './_lib/server.js';
 import { metaMissing, metaReady, metaReport } from './_lib/meta.js';
 import {
+  accountSnapKey,
   campaignsAccountDetail,
   campaignsOverview,
+  loadMetaSnapshot,
+  overviewSnapKey,
+  saveMetaSnapshot,
   executeVerifiedRecommendation,
   getMetaWaSchedule,
   listVerifiedActionLogs,
@@ -123,11 +127,16 @@ export default handler(async (req, res) => {
   if (source === 'campaigns_overview') {
     if (!canMeta) throw new HttpError(403, 'אין הרשאה לקמפיינים במטא');
     const d = req.query.days ? days : 7;
+    const key = overviewSnapKey({ days: d, since, until });
+    // ?cached=1: the last data that loaded successfully, instantly (the page shows it while fresh data loads).
+    if (req.query.cached === '1') { const snap = await loadMetaSnapshot(m.workspaceId, key); res.json(snap ? { ...snap.payload, cachedAt: snap.fetchedAt } : { cached: null }); return; }
     const [ov, actionLogs] = await Promise.all([
       campaignsOverview(m.workspaceId, { days: d, since, until, force: req.query.force === '1' }),
       listVerifiedActionLogs(m.workspaceId),
     ]);
-    res.json({ ...ov, actionLogs });
+    const out = { ...ov, actionLogs, fetchedAt: new Date().toISOString() };
+    if ((ov as any).configured) await saveMetaSnapshot(m.workspaceId, key, out);
+    res.json(out);
     return;
   }
   if (source === 'verify_entity') {
@@ -146,7 +155,11 @@ export default handler(async (req, res) => {
     const accountId = String(req.query.accountId || '');
     if (!accountId) throw new HttpError(400, 'חסר מזהה חשבון');
     const d = req.query.days ? days : 14;
-    res.json(await campaignsAccountDetail(accountId, { days: d, since, until }));
+    const key = accountSnapKey(accountId, { days: d, since, until });
+    if (req.query.cached === '1') { const snap = await loadMetaSnapshot(m.workspaceId, key); res.json(snap ? { ...snap.payload, cachedAt: snap.fetchedAt } : { cached: null }); return; }
+    const det = { ...(await campaignsAccountDetail(accountId, { days: d, since, until })), fetchedAt: new Date().toISOString() };
+    await saveMetaSnapshot(m.workspaceId, key, det);
+    res.json(det);
     return;
   }
   if (source === 'meta') {
