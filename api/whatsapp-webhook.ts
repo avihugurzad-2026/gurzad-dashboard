@@ -15,6 +15,7 @@ import { takePendingReport } from './_lib/meta-campaigns.js';
 import { snoozeLastReminder } from './_lib/wa-reminders.js';
 import { ruleBasedReply } from '../shared/agent.js';
 import { notifyEvent } from './_lib/push.js';
+import { farmOwner, farmReady, farmUpdateText, verifyFarmUpdate } from './_lib/farm.js';
 
 // Kapso → this endpoint (event: whatsapp.message.received). Docs: https://docs.kapso.ai/docs/platform/webhooks/overview
 export const config = { api: { bodyParser: false } }; // raw body is needed for the signature
@@ -182,6 +183,7 @@ async function chat(req: VercelRequest, res: any) {
       ? await geminiAgentReply(text, db, history, me.workspaceId, {
           scope,
           onAttachments: (atts) => attachments.push(...atts),
+          farm: isOwner,
         })
       : await ruleBasedReply(text, db);
   } catch (e) {
@@ -191,8 +193,30 @@ async function chat(req: VercelRequest, res: any) {
   res.json({ reply, ai: has('GEMINI_API_KEY'), attachments });
 }
 
+/** Bridge → dashboard: signed farm status updates, forwarded to the owner on WhatsApp (push as fallback). */
+async function farmNotify(req: VercelRequest, res: any) {
+  if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  if (!farmReady()) throw new HttpError(503, 'החווה לא מוגדרת');
+  const raw = (await rawBody(req)).toString('utf8');
+  if (raw.length > 8000) throw new HttpError(413, 'too large');
+  const { data: ws } = await sbAdmin().from('gd_workspaces').select('id').order('created_at').limit(1).single();
+  if (!ws) throw new HttpError(503, 'אין סביבת עבודה');
+  if (!(await verifyFarmUpdate(req.headers as any, '/api/whatsapp-webhook', raw, ws.id))) throw new HttpError(401, 'unauthorized');
+  const u = JSON.parse(raw);
+  const text = farmUpdateText({ ref: Number(u.ref), status: String(u.status), summary: String(u.summary || '').slice(0, 900) });
+  if (text) {
+    const to = farmOwner();
+    await sendWhatsApp(to, text);
+    // keep it in the chat history so "אשר 12" has context
+    await sbAdmin().from('gd_records').insert({ id: `wa-farm-${crypto.randomUUID()}`, workspace_id: ws.id, collection: 'wa_messages', data: { direction: 'out', text, at: new Date().toISOString(), to } });
+    await notifyEvent(ws.id, { id: `farm-${u.ref}-${u.status}`, level: u.status === 'awaiting' ? 'warn' : 'info', area: 'business', title: 'חוות הסוכנים', detail: text.split('\n')[0], to: '/', sort: 0 }).catch(() => 0);
+  }
+  res.json({ ok: true });
+}
+
 export default handler(async (req, res) => {
   if (req.query?.action === 'setup') return setup(req, res);
+  if (req.query?.action === 'farm-notify') return farmNotify(req, res);
   if (req.query?.action === 'chat') return chat(req, res);
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   if (!has('KAPSO_API_KEY', 'KAPSO_PHONE_NUMBER_ID') || !webhookSecret()) throw new HttpError(503, 'Kapso לא מוגדר');
@@ -354,6 +378,7 @@ async function processEvents(raw: Buffer, idemKey: string) {
                 geminiAgentReply(body, db, history.slice(0, -1), ws.id, {
                   waPhone: from,
                   onAttachments: (atts) => outAttachments.push(...atts),
+                  farm: !!farmOwner() && from === farmOwner(), // farm tools only for the owner's number
                 }),
             );
           } catch (e) {
