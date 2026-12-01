@@ -36,23 +36,38 @@ export async function whileBusy<T>(notify: () => Promise<void> | void, fn: () =>
   try { return await fn(); } finally { onBusy = null; }
 }
 
+// The agent's model (with tools and thinking) often needs 20-40 s for one answer. On Cloudflare the WhatsApp work runs in
+// a queue consumer with minutes of wall time, so give each call up to 90 s and keep retrying for ~4 minutes; on Vercel
+// (waitUntil after the response) stay inside the shorter function limit.
+const onCloudflare = () => !!(globalThis as any).__CF_ENV;
+
 async function call(body: unknown) {
-  // Busy (503), over the per-minute quota (429) or slow: wait and try again, alternating models, for up to ~3 minutes.
-  const deadline = Date.now() + 45_000; // stay inside the function time limit so the reply is always sent
+  // Busy (503), over the per-minute quota (429) or slow: wait and try again, alternating models.
+  const started = Date.now();
+  const deadline = started + (onCloudflare() ? 240_000 : 45_000); // stay inside the time limit so the reply is always sent
+  const perCall = onCloudflare() ? 90_000 : 25_000;
   let last = '';
   for (let attempt = 0; Date.now() < deadline; attempt++) {
     const model = MODELS()[attempt % MODELS().length];
+    const t0 = Date.now();
+    let busy = false;
     try {
-      const r = await fetch(endpoint(model), { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, body: JSON.stringify(body) });
-      if (r.ok) return r.json() as Promise<any>;
+      const r = await fetch(endpoint(model), { method: 'POST', signal: AbortSignal.timeout(Math.max(5_000, Math.min(perCall, deadline - Date.now()))), headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') }, body: JSON.stringify(body) });
+      if (r.ok) {
+        const ms = Date.now() - t0;
+        if (ms > 20_000 || attempt > 0) console.log('gemini ok', model, `${ms}ms`, 'attempt', attempt);
+        return r.json() as Promise<any>;
+      }
       last = `Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 200)}`;
       if (![429, 500, 503, 504].includes(r.status)) throw new Error(last);
+      busy = r.status === 429 || r.status === 503;
     } catch (e) {
       if (!(e instanceof Error) || !/aborted|timeout|fetch failed|ECONN/i.test(e.message)) throw e;
-      last = `Gemini ${model}: ${e.message}`;
+      last = `Gemini ${model}: ${e.message} after ${Date.now() - t0}ms`;
     }
-    console.warn('gemini retry', attempt, last.slice(0, 120));
-    await onBusy?.();
+    console.warn('gemini retry', attempt, last.slice(0, 160));
+    // Tell the person only when Gemini is really busy, or after a second slow/failed try — not on one slow answer.
+    if (busy || attempt >= 1) await onBusy?.();
     await sleep(Math.min(4000 * 2 ** Math.floor(attempt / 2), 30000));
   }
   throw new GeminiBusy(last);
