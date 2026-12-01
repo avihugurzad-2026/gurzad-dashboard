@@ -17,15 +17,19 @@ import notify from '../api/notify';
 import push from '../api/push';
 import statusCheck from '../api/status-check';
 import t from '../api/t';
-import whatsappWebhook from '../api/whatsapp-webhook';
+import { Buffer } from 'node:buffer';
+import whatsappWebhook, { processEvents as processWhatsApp } from '../api/whatsapp-webhook';
 import sendOtp from '../api/auth/send-otp';
 import verifyOtp from '../api/auth/verify-otp';
+
+type WaJob = { raw: string; idemKey: string };
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   IMAGES?: unknown;
   CRONS_ENABLED?: string;
   CRON_SECRET?: string;
+  WA_QUEUE?: Queue<WaJob>;
   [k: string]: unknown;
 }
 
@@ -91,6 +95,18 @@ export default {
         return withHeaders(await api(request, name), url.pathname);
       }
       return withHeaders(await env.ASSETS.fetch(request), url.pathname);
+    });
+  },
+
+  // Incoming WhatsApp messages (queued by the webhook). A queue consumer may run for minutes, unlike waitUntil
+  // after a response (~30 s), so a slow Gemini answer still reaches the person.
+  async queue(batch: MessageBatch<WaJob>, env: Env, ctx: ExecutionContext) {
+    (globalThis as any).__CF_ENV = env;
+    await requestContext.run(ctx, async () => {
+      for (const m of batch.messages) {
+        try { await processWhatsApp(Buffer.from(m.body.raw, 'utf8'), m.body.idemKey); m.ack(); }
+        catch (e) { console.error('wa queue', e); m.retry({ delaySeconds: 10 }); } // the message log id stops a double answer
+      }
     });
   },
 

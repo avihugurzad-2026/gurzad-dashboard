@@ -24,6 +24,11 @@
   },
   // One trigger; worker.ts maps the minute to the same jobs as vercel.json.
   // Scheduled jobs run here since the 2026-11-30 switchover (vercel.json has no crons). Set "0" to dry-run.
+  // WhatsApp webhook → queue → consumer in worker.ts (a slow Gemini answer would outlive waitUntil's ~30 s).
+  "queues": {
+    "producers": [{ "binding": "WA_QUEUE", "queue": "gurzad-wa" }],
+    "consumers": [{ "queue": "gurzad-wa", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 2 }]
+  },
   "triggers": { "crons": ["*/10 3-11 * * *"] },
   "vars": { "CRONS_ENABLED": "1" },
   "observability": { "enabled": true }

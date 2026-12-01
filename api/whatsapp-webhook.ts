@@ -225,12 +225,20 @@ export default handler(async (req, res) => {
   if (!verify(raw, String(req.headers['x-webhook-signature'] || ''))) throw new HttpError(401, 'חתימה לא תקינה');
   if (req.headers['x-webhook-event'] !== 'whatsapp.message.received') { console.log('wa: ignored event', req.headers['x-webhook-event']); res.json({ ok: true, ignored: true }); return; }
 
-  // Answer Kapso right away (so it doesn't time out and resend), and do the real work in the background.
+  // On Cloudflare, background work after the response (waitUntil) is cut off ~30 seconds later, which is shorter than
+  // a slow Gemini answer: the message goes to a queue instead, whose consumer may run for minutes (cloudflare/worker.ts).
+  const queue = (globalThis as any).__CF_ENV?.WA_QUEUE as { send(body: unknown): Promise<void> } | undefined;
+  if (queue) {
+    await queue.send({ raw: raw.toString('utf8'), idemKey: String(req.headers['x-idempotency-key'] || '') }); // before answering: if this fails Kapso retries
+    res.json({ ok: true, queued: true });
+    return;
+  }
+  // Vercel: answer Kapso right away (so it doesn't time out and resend), and do the real work in the background.
   res.json({ ok: true });
   waitUntil(processEvents(raw, String(req.headers['x-idempotency-key'] || '')).catch((e) => console.error('wa process', e)));
 });
 
-async function processEvents(raw: Buffer, idemKey: string) {
+export async function processEvents(raw: Buffer, idemKey: string) {
   const payload = JSON.parse(raw.toString('utf8'));
   const events: any[] = payload.batch ? payload.data : [payload];
   const allowed = env('WHATSAPP_ALLOWED_NUMBERS').split(',').map((s) => s.replace(/\D/g, '')).filter(Boolean);
