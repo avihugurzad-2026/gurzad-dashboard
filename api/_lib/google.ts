@@ -158,6 +158,8 @@ export async function pushToGoogle(row: TokenRow, opts: { userEmail: string; rol
     const h = createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 16);
     body.extendedProperties.private.gd_h = h;
     if (ev?.extendedProperties?.private?.gd_h === h) continue;
+    // Keep reminders the user set in Google: sending useDefault on top of their overrides is rejected (400 cannotUseDefaultRemindersAndSpecifyOverride).
+    if (ev) delete body.reminders;
     await gcal(token, ev ? `${CAL}/${ev.id}` : CAL, { method: ev ? 'PATCH' : 'POST', body: JSON.stringify(body) });
     pushed++; ops++;
   }
