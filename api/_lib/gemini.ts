@@ -1,4 +1,5 @@
 import { env, israelDay } from './server.js';
+import { FARM_PROMPT, FARM_TOOLS, execFarmTool, farmReady } from './farm.js';
 import { execTool, systemPromptForScope, toolsForScope, type AgentData, type AgentScope } from '../../shared/agent.js';
 import {
   campaignsAccountDetail,
@@ -321,7 +322,7 @@ export async function geminiAgentReply(
   db: AgentData,
   history: { role: 'user' | 'model'; text: string }[] = [],
   workspaceId?: string,
-  opts?: { referencePath?: string | null; onAttachments?: (atts: CreativeMediaAttachment[]) => void; scope?: AgentScope; waPhone?: string },
+  opts?: { referencePath?: string | null; onAttachments?: (atts: CreativeMediaAttachment[]) => void; scope?: AgentScope; waPhone?: string; farm?: boolean },
 ): Promise<string> {
   const contents: any[] = [...history.filter((h) => h.text).map((h) => ({ role: h.role, parts: [{ text: h.text }] })), { role: 'user', parts: [{ text }] }];
   // Gemini requires the conversation to start with a user turn.
@@ -331,7 +332,9 @@ export async function geminiAgentReply(
   const metaEnabled = Boolean(metaAllowed && workspaceId && metaCampaignsReady());
   const baseTools = toolsForScope(scope);
   const waPhone = workspaceId && opts?.waPhone ? opts.waPhone : '';
-  const allTools = [...baseTools, ...(metaEnabled ? META_WA_TOOLS : []), ...(waPhone ? WA_REMINDER_TOOLS : [])];
+  // Agent farm tools: owner only (caller decides), and only when the bridge is configured.
+  const farmEnabled = Boolean(opts?.farm && farmReady());
+  const allTools = [...baseTools, ...(metaEnabled ? META_WA_TOOLS : []), ...(waPhone ? WA_REMINDER_TOOLS : []), ...(farmEnabled ? FARM_TOOLS : [])];
   const activeDraft = metaEnabled && workspaceId ? await getActiveCreativeDraft(workspaceId).catch(() => null) : null;
   const draftHint = activeDraft
     ? `\n\n[סטטוס טיוטת מודעה פעילה כרגע: לקוח=${activeDraft.accountName || 'לא נבחר'}, כותרת="${activeDraft.headline}", טקסט="${activeDraft.primaryText.slice(0, 120)}...", יש פיד=${!!activeDraft.feedPath}, יש סטורי=${!!activeDraft.storyPath}${activeDraft.adsetName ? `, סט מודעות=${activeDraft.adsetName}` : ''}]`
@@ -348,13 +351,14 @@ export async function geminiAgentReply(
   4. כשמציגים טיוטת מודעה לאישור, הצג בצורה מסודרת ויפה לוואטסאפ את *הטקסט הראשי*, *הכותרת*, *התיאור* וה־*CTA*, וציין את סדרות המודעות הפעילות שאפשר להעלות אליהן.
 - כשעונים על קמפיינים במטא: ענה בצורה חכמה, מעמיקה ומעוצבת לוואטסאפ — עם *כותרות מודגשות*, אמוג׳ים מדויקים (📊 🔥 ⚠️ ✅ 🎯 💡 💰 🎨 🚀), תובנות עסקיות אמיתיות והמלצות קונקרטיות ממוספרות (1️⃣ 2️⃣ 3️⃣). אחרי ביצוע פעולה במטא ציין תמיד את האימות החי שהתקבל (לפני -> אחרי ✅).${draftHint}`
     : basePrompt;
+  const fullSystemText = farmEnabled ? systemText + FARM_PROMPT : systemText;
 
   const reminderHint = waPhone
     ? `\n\nעכשיו בישראל: ${israelNowLabel()}. אתה יכול לשלוח הודעות יזומות בווטסאפ: כשמבקשים "תזכיר לי…" עם זמן, קבע תזכורת עם schedule_whatsapp_reminder (שעון ישראל) ואשר את המועד המדויק. אל תגיד שאין לך אפשרות לשלוח הודעה בשעה מסוימת.`
     : '';
   for (let round = 0; round < 4; round++) {
     const out = await call({
-      systemInstruction: { parts: [{ text: systemText + reminderHint }] },
+      systemInstruction: { parts: [{ text: fullSystemText + reminderHint }] },
       ...(allTools.length ? { tools: [{ functionDeclarations: allTools }] } : {}),
       contents,
     });
@@ -370,6 +374,9 @@ export async function geminiAgentReply(
       if (waPhone && WA_REMINDER_TOOLS.some((t) => t.name === fnName)) {
         try { result = await execReminderTool(workspaceId!, waPhone, fnName, fnArgs); }
         catch (e: any) { result = { error: e.message || 'שגיאה בקביעת תזכורת' }; }
+      } else if (farmEnabled && FARM_TOOLS.some((t) => t.name === fnName)) {
+        try { result = await execFarmTool(fnName, fnArgs); }
+        catch (e: any) { result = { error: 'החווה לא זמינה כרגע: ' + (e.message || 'שגיאה') }; }
       } else if (metaEnabled && workspaceId && META_WA_TOOLS.some((t) => t.name === fnName)) {
         try { result = await execMetaWaTool(workspaceId, fnName, fnArgs, opts); }
         catch (e: any) { result = { error: e.message || 'שגיאה בפעולת Meta Ads' }; }
