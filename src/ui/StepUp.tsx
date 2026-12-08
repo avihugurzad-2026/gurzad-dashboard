@@ -80,10 +80,10 @@ export function StepUpHost() {
   );
 }
 
-/** Shows children only in a verified session; otherwise a locked card with one button. */
-export function Protected({ children, title, text, className = 'lg-7 md-12' }: { children: ReactNode; title: string; text?: string; className?: string }) {
-  const { elevated } = useSecurity();
-  if (elevated) return <>{children}</>;
+/** Shows children when `collection` is not protected (Settings → הגדרות אבטחה) or the session is verified; otherwise a locked card with one button. */
+export function Protected({ children, title, text, collection, className = 'lg-7 md-12' }: { children: ReactNode; title: string; text?: string; collection?: string; className?: string }) {
+  const { elevated, policy } = useSecurity();
+  if (elevated || (collection && !policy.locked.includes(collection))) return <>{children}</>;
   return (
     <Card className={className}>
       <CardHead title={title} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />מוגן באימות נוסף</span>} />

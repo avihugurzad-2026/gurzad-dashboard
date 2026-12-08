@@ -23,6 +23,7 @@ const ProtocolPage = page(() => import('./pages/invest/handover/Protocol'), 'Pro
 const ProtocolReport = page(() => import('./pages/invest/handover/Report'), 'ProtocolReport');
 const TemplatesPage = page(() => import('./pages/invest/handover/Templates'), 'TemplatesPage');
 const SettingsPage = page(() => import('./pages/Tools'), 'SettingsPage');
+const SecuritySettings = page(() => import('./pages/SecuritySettings'), 'SecuritySettings');
 const Status = page(() => import('./pages/Tools'), 'Status');
 const Team = page(() => import('./pages/Tools'), 'Team');
 const WhatsApp = page(() => import('./pages/Tools'), 'WhatsApp');
@@ -72,6 +73,7 @@ function Gate() {
         <Route path="team" element={<Team />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/security" element={<SecuritySettings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

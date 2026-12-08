@@ -6,7 +6,7 @@ import { DEMO } from '../lib/config';
 import { ls } from '../lib/safeStorage';
 import { supabase } from '../lib/supabase';
 import { uid } from '../lib/format';
-import { onElevationEnd, onElevationStart } from '../lib/security';
+import { isElevated, lockedNow, onElevationEnd, onElevationStart, onPolicyChange } from '../lib/security';
 
 // A change to a task/event is sent to the user's Google Calendar a few seconds later (one send for a burst of edits).
 const PLAN = new Set<string>(PLAN_COLLECTIONS);
@@ -102,13 +102,20 @@ const queue = new Map<string, { next: Rec | null; done: Promise<void> }>();
 /** When this device last wrote a record: its own echoes from Realtime (possibly of an older state) are ignored for a moment. */
 const localWrite = new Map<string, number>();
 
-/* ---------- sensitive collections (tenant ID data and documents) ----------
-   The database returns them only to a session verified in the last 15 minutes (gd_elevated() in RLS).
-   When the session becomes verified they are read again; when the period ends the app forgets them. */
-export const SENSITIVE: Collection[] = ['tenant_docs', 'tenant_private'];
+/* ---------- protected collections (Settings → הגדרות אבטחה; by default tenant ID data and documents) ----------
+   The database returns them only to a session verified in the last 15 minutes (gd_locked() + gd_elevated() in RLS).
+   When the session becomes verified, or the owner changes what is protected, they are read again; when the
+   verified period ends the app forgets them. */
+const forgetLocked = () => {
+  if (isElevated()) return;
+  const next = { ...db }; let hit = false;
+  for (const c of lockedNow()) if ((next as any)[c]?.length) { (next as any)[c] = []; hit = true; }
+  if (hit) { db = next; emit(); }
+};
 if (!DEMO) {
   onElevationStart(() => { void refreshStore().catch(() => 0); });
-  onElevationEnd(() => { const next = { ...db }; let hit = false; for (const c of SENSITIVE) if (next[c]?.length) { next[c] = []; hit = true; } if (hit) { db = next; emit(); } });
+  onElevationEnd(forgetLocked);
+  onPolicyChange(() => { if (isElevated()) void refreshStore().catch(() => 0); else forgetLocked(); });
 }
 
 /* ---------- public API ---------- */

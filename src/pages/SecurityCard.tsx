@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import qrcode from 'qrcode-generator';
-import { Fingerprint, KeyRound, Lock, LogOut, Mail, ShieldCheck, Smartphone, Trash2, Unlock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, Fingerprint, KeyRound, Lock, LogOut, Mail, ShieldCheck, SlidersHorizontal, Smartphone, Trash2, Unlock } from 'lucide-react';
 import { DEMO } from '../lib/config';
 import { supabase } from '../lib/supabase';
 import { clock, iso, shortDate } from '../lib/format';
@@ -65,7 +66,7 @@ export function SecurityCard() {
   const until = sec.until > Date.now() ? new Date(sec.until).toISOString() : null;
   return (
     <Card className="lg-12">
-      <CardHead title="אבטחה וכניסה" sub="ת״ז ומסמכי שוכרים, בטחונות, הרשאות וחיבורים נפתחים רק אחרי אימות נוסף">
+      <CardHead title="אבטחה וכניסה" sub="המידע שבחרת להגן עליו, הרשאות וחיבורים נפתחים רק אחרי אימות נוסף">
         {sec.elevated && !DEMO
           ? <button className="btn btn-soft btn-sm" onClick={() => void lockNow().then(() => toast('ננעל'))}><Lock size={14} />נעילה עכשיו</button>
           : !DEMO && <button className="btn btn-primary btn-sm" onClick={() => void requireStepUp('כדי לפתוח מידע רגיש')}><Unlock size={14} />אימות</button>}
@@ -75,6 +76,11 @@ export function SecurityCard() {
         {DEMO ? 'מצב הדגמה: האימות הנוסף פעיל רק במערכת האמיתית.' : until ? <>מאומת במכשיר הזה עד <b className="num">{clock(until)}</b></> : 'לא מאומת כרגע במכשיר הזה'}
       </p>
 
+      <Link to="/settings/security" className="li" style={{ marginTop: 8, textDecoration: 'none', color: 'inherit' }}>
+        <span className="li-icon"><SlidersHorizontal size={18} /></span>
+        <div className="li-main"><div className="li-title">הגדרות אבטחה</div><div className="li-meta">בוחרים מה נפתח רק אחרי אימות: שוכרים, דמי שכירות, חשבוניות, סכומים ועוד · {sec.policy.locked.length ? 'פעיל' : 'כבוי'}</div></div>
+        <div className="li-end"><ChevronLeft size={18} /></div>
+      </Link>
       <div className="list" style={{ marginTop: 8 }}>
         <div className="li">
           <span className="li-icon"><Mail size={18} /></span>

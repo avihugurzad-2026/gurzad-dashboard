@@ -1,12 +1,12 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Building2, Briefcase, Eye, EyeOff, Home, LayoutGrid, LogOut, MessageCircle, Moon, MoreHorizontal, Plus, Activity, Settings, ShoppingBasket, Sun, Receipt, ListChecks, AlertTriangle, CircleAlert, ChevronLeft, X, CalendarDays, Megaphone, Users } from 'lucide-react';
+import { Bell, Building2, Briefcase, Eye, EyeOff, Home, LayoutGrid, LogOut, MessageCircle, Moon, MoreHorizontal, Plus, Activity, Settings, ShoppingBasket, Sun, Receipt, ListChecks, AlertTriangle, CircleAlert, ChevronLeft, X, CalendarDays, Megaphone, Users, Lock } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { StepUpHost } from '../ui/StepUp';
-import { loadSecurity } from '../lib/security';
+import { loadSecurity, requireStepUp, useSecurity } from '../lib/security';
 import { DEMO } from '../lib/config';
-import { isDark, setPrefs, usePrefs } from '../lib/prefs';
+import { amountsLocked, isDark, setPrefs, usePrefs } from '../lib/prefs';
 import { alerts } from '../data/derive';
 import { canSee, getAccess, refreshStore, useDerived } from '../data/store';
 import { subTabStep, useChromeState, usePullToRefresh, useSwipePager, type Dir } from '../lib/gestures';
@@ -54,6 +54,10 @@ export function AppShell() {
   const loc = useLocation();
   const nav = useNavigate();
   const prefs = usePrefs();
+  const sec = useSecurity();
+  /** Eye button: when the security settings hide amounts, showing them takes a verification. */
+  const toggleHide = () => { if (amountsLocked()) { void requireStepUp('כדי להציג סכומים'); return; } setPrefs({ hide: !prefs.hide }); };
+  const hiddenNow = prefs.hide || amountsLocked();
   const cur = activeArea(loc.pathname);
   const [bell, setBell] = useState(false);
   const [more, setMore] = useState(false);
@@ -137,8 +141,13 @@ export function AppShell() {
 
         <div className="topbar-actions">
           {DEMO && <span className="demo-banner hide-md">מצב הדגמה · נתוני דוגמה</span>}
-          <button className="icon-btn hide-sm" onClick={() => setPrefs({ hide: !prefs.hide })} aria-label={prefs.hide ? 'הצג סכומים' : 'הסתר סכומים'} aria-pressed={prefs.hide}>
-            {prefs.hide ? <EyeOff size={18} /> : <Eye size={18} />}
+          {!DEMO && !sec.elevated && sec.policy.locked.length > 0 && (
+            <button className="btn btn-soft btn-sm" onClick={() => void requireStepUp('כדי לפתוח את המידע המוגן')} title="חלק מהמידע נפתח רק אחרי אימות נוסף">
+              <Lock size={14} /><span className="hide-sm">מידע מוגן</span>
+            </button>
+          )}
+          <button className="icon-btn hide-sm" onClick={toggleHide} aria-label={hiddenNow ? 'הצג סכומים' : 'הסתר סכומים'} aria-pressed={hiddenNow}>
+            {hiddenNow ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
           <button className="icon-btn hide-sm" onClick={() => setPrefs({ theme: dark ? 'light' : 'dark' })} aria-label={dark ? 'מצב בהיר' : 'מצב כהה'}>
             {dark ? <Sun size={18} /> : <Moon size={18} />}
@@ -233,8 +242,8 @@ export function AppShell() {
                 <span className="li-icon"><t.icon size={18} /></span><span className="li-main li-title">{t.label}</span><ChevronLeft size={16} className="muted" />
               </NavLink>
             ))}
-            <button className="li" style={{ width: '100%', textAlign: 'start' }} onClick={() => setPrefs({ hide: !prefs.hide })}>
-              <span className="li-icon">{prefs.hide ? <EyeOff size={18} /> : <Eye size={18} />}</span><span className="li-main li-title">{prefs.hide ? 'הצג סכומים' : 'הסתר סכומים'}</span>
+            <button className="li" style={{ width: '100%', textAlign: 'start' }} onClick={toggleHide}>
+              <span className="li-icon">{hiddenNow ? <EyeOff size={18} /> : <Eye size={18} />}</span><span className="li-main li-title">{hiddenNow ? 'הצג סכומים' : 'הסתר סכומים'}</span>
             </button>
             <button className="li" style={{ width: '100%', textAlign: 'start' }} onClick={() => setPrefs({ theme: dark ? 'light' : 'dark' })}>
               <span className="li-icon">{dark ? <Sun size={18} /> : <Moon size={18} />}</span><span className="li-main li-title">{dark ? 'מצב בהיר' : 'מצב כהה'}</span>

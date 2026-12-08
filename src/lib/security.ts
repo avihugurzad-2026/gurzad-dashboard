@@ -4,13 +4,19 @@ import { useSyncExternalStore } from 'react';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { DEMO } from './config';
 import { supabase } from './supabase';
+import { setLockMask } from './prefs';
+import { DEFAULT_POLICY, type SecurityPolicy } from '../../shared/protect';
 
 export type Factor = { id: string; kind: 'totp' | 'passkey'; label: string; created_at: string; last_used_at?: string | null; rp_id?: string };
-type State = { loaded: boolean; until: number; factors: Factor[] };
+type State = { loaded: boolean; until: number; factors: Factor[]; policy: SecurityPolicy; role: string };
 
-let state: State = { loaded: false, until: 0, factors: [] };
+let state: State = { loaded: false, until: 0, factors: [], policy: DEFAULT_POLICY, role: '' };
 const listeners = new Set<() => void>();
-const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  setLockMask(!DEMO && state.policy.mask_amounts && !(state.until > Date.now())); // money shown as ₪ ••• until verification
+  listeners.forEach((l) => l());
+};
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -43,10 +49,28 @@ export async function mfa<T = any>(action: string, body: Record<string, unknown>
   return j as T;
 }
 
+const normPolicy = (p?: Partial<SecurityPolicy> | null): SecurityPolicy =>
+  ({ locked: Array.isArray(p?.locked) ? p!.locked.map(String) : DEFAULT_POLICY.locked, mask_amounts: !!p?.mask_amounts });
+
+/** Collections that need a verified session in this workspace (the database enforces it; the app only follows). */
+export const lockedNow = () => state.policy.locked;
+export const isLocked = (collection: string) => state.policy.locked.includes(collection);
+const policyHandlers = new Set<(before: SecurityPolicy) => void>();
+/** Called when the owner changes what is protected (the app re-reads or forgets records accordingly). */
+export const onPolicyChange = (fn: (before: SecurityPolicy) => void) => { policyHandlers.add(fn); return () => { policyHandlers.delete(fn); }; };
+
+/** Owner only, from a verified session: choose what needs verification. */
+export async function savePolicy(p: SecurityPolicy) {
+  const before = state.policy;
+  const r = await mfa<{ policy: SecurityPolicy }>('policy-set', p);
+  set({ policy: normPolicy(r.policy) });
+  policyHandlers.forEach((f) => f(before));
+}
+
 export async function loadSecurity() {
   if (DEMO) { set({ loaded: true }); return state; }
-  const s = await mfa<{ elevated_until: string | null; factors: Factor[] }>('status');
-  set({ loaded: true, factors: Array.isArray(s.factors) ? s.factors : [] });
+  const s = await mfa<{ elevated_until: string | null; factors: Factor[]; policy?: SecurityPolicy; role?: string }>('status');
+  set({ loaded: true, factors: Array.isArray(s.factors) ? s.factors : [], policy: normPolicy(s.policy), role: s.role ?? '' });
   setUntil(s.elevated_until);
   return state;
 }

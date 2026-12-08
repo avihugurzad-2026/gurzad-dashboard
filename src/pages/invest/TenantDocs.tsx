@@ -92,7 +92,7 @@ type DocsProps = { p: Rec; t?: Rec; lease?: Rec; className?: string };
 export function TenantDocs(props: DocsProps) {
   const { t, className = 'lg-7 md-12' } = props;
   return (
-    <Protected className={className} title={t ? `ת״ז ומסמכים · ${t.name}` : 'בטחונות וערבויות של הנכס'}
+    <Protected collection="tenant_docs" className={className} title={t ? `ת״ז ומסמכים · ${t.name}` : 'בטחונות וערבויות של הנכס'}
       text={t ? 'צילומי הת״ז, הספח ומסמכי השוכר רגישים. כדי לראות אותם צריך לאמת שזה אתה.' : 'הצ׳קים, הערבויות ושטרי החוב רגישים. כדי לראות אותם צריך לאמת שזה אתה.'}>
       <TenantDocsInner {...props} />
     </Protected>

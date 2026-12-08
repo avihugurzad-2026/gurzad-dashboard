@@ -374,7 +374,8 @@ export function AlertRules() {
 
 /** ID number, birth date and ID details: from the protected file, shown only in a verified session. */
 function TenantIdRows({ t }: { t: Rec }) {
-  const { elevated } = useSecurity();
+  const { elevated: verified, policy } = useSecurity();
+  const elevated = verified || !policy.locked.includes('tenant_private');
   const v = usePrivate(t.id);
   return (
     <dl className="kv">
