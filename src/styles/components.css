@@ -93,7 +93,8 @@
   .grid { gap: var(--s-5); }
   .md-6 { grid-column: span 6 !important; } .md-12 { grid-column: span 12 !important; }
 }
-@media (min-width: 1200px) {
+/* iPad landscape (1024–1180) and up get the side-by-side layout, not one long column */
+@media (min-width: 1024px) {
   .lg-3 { grid-column: span 3 !important; } .lg-4 { grid-column: span 4 !important; } .lg-5 { grid-column: span 5 !important; }
   .lg-6 { grid-column: span 6 !important; } .lg-7 { grid-column: span 7 !important; } .lg-8 { grid-column: span 8 !important; } .lg-12 { grid-column: span 12 !important; }
 }
@@ -106,7 +107,9 @@
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-1); min-width: 0; }
 .card.flush { padding: 0; overflow: hidden; }
 .card.soft { background: var(--surface-2); box-shadow: none; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); flex-wrap: wrap; }
+.card-head > .card-title { flex: 1 1 160px; min-width: 0; }
+.card-head > .card-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-inline-start: auto; }
 .card-head h2, .card-head h3 { font-size: 17px; font-weight: 500; }
 .card-head .sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 .card-link { font-size: 13px; font-weight: 500; color: var(--link); display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
@@ -132,6 +135,7 @@
 .kpi .kpi-icon { width: 32px; height: 32px; border-radius: 10px; background: var(--surface-3); color: var(--tone, var(--ink)); display: grid; place-items: center; flex-shrink: 0; }
 .kpi .kpi-value { font-size: var(--fs-num); font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .kpi .kpi-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); flex-wrap: wrap; }
+.spread > .kpi { flex: 1 1 auto; min-width: 0; }
 .delta { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding-inline: 7px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500; }
 .delta.up { background: var(--pos-bg); color: var(--pos); }
 .delta.down { background: var(--neg-bg); color: var(--neg); }

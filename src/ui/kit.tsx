@@ -56,8 +56,8 @@ export function Card({ children, className = '', style, onClick, to }: { childre
 export function CardHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div className="card-head">
-      <div><h2>{title}</h2>{sub && <div className="sub">{sub}</div>}</div>
-      {children}
+      <div className="card-title"><h2>{title}</h2>{sub && <div className="sub">{sub}</div>}</div>
+      {children != null && children !== false && <div className="card-actions">{children}</div>}
     </div>
   );
 }

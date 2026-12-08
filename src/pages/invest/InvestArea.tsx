@@ -1,7 +1,7 @@
 import { Suspense, lazy, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, ShieldCheck, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
 import { store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
@@ -13,7 +13,7 @@ import { TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
 import { TenantDocs } from './TenantDocs';
 import { PropertyFiles } from './PropertyFiles';
-import { LeaseFiles, LeasePeriodsCard, rentOn } from './LeaseTerms';
+import { LeaseCard, LeasePeriodsCard, LeaseSettingsSheet, renewLease } from './LeaseTerms';
 const HandoverLazy = lazy(() => import('./handover/Protocol').then((m) => ({ default: m.HandoverTab })));
 const HandoverTab = ({ p }: { p: Rec }) => <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="טוען" />}><HandoverLazy p={p} /></Suspense>;
 
@@ -102,11 +102,14 @@ const PTABS = [
 ] as const;
 type PTab = (typeof PTABS)[number]['value'];
 
+const HIDE_RENT = ['monthly_rent'], NO_HIDE: string[] = [];
 export function Property() {
   const { propId, tab = 'details' } = useParams();
   const nav = useNavigate();
   const p = useRecord('properties', propId);
-  const crud = useCrud('properties');
+  const leaseCount = useCollection('leases', (l) => l.property_id === propId, [propId]).length;
+  // With a lease, the rent comes from its periods; the property form doesn't ask for it twice.
+  const crud = useCrud('properties', undefined, { hide: leaseCount ? HIDE_RENT : NO_HIDE });
   const tasks = useCollection('prop_tasks', (t) => t.property_id === propId && !t.done, [propId]);
   const photos = useCollection('photos', (t) => t.property_id === propId, [propId]);
   const handovers = useCollection('ho_protocols', (t) => t.property_id === propId && !t.locked_at, [propId]);
@@ -197,57 +200,40 @@ function LeaseTab({ p }: { p: Rec }) {
   const tenants = useCollection('tenants', (t) => t.property_id === p.id, [p.id]);
   const leases = useCollection('leases', (t) => t.property_id === p.id, [p.id]);
   const tCrud = useCrud('tenants', { property_id: p.id });
-  const lCrud = useCrud('leases', { property_id: p.id });
   const [ti, setTi] = useState(0);
+  const [settings, setSettings] = useState(false);
+  const toast = useToast();
   const t = tenants[Math.min(ti, Math.max(0, tenants.length - 1))];
-  const sorted = [...leases].sort((a, b) => b.end.localeCompare(a.end));
+  // Newest lease first; a lease still without periods (just created) counts as the newest.
+  const sorted = [...leases].sort((a, b) => String(b.end ?? '9999').localeCompare(String(a.end ?? '9999')));
   const cur = sorted[0];
-  const total = cur ? Math.max(1, daysUntil(cur.end) - daysUntil(cur.start)) : 1;
-  const passed = cur ? -daysUntil(cur.start) : 0;
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
     <Stagger>
-      <Card className="lg-5 md-12" style={{ alignSelf: 'start' }}>
+      <Card className="lg-6 md-12" style={{ alignSelf: 'start' }}>
         <CardHead title={tenants.length > 1 ? 'השוכרים' : 'פרטי השוכר'}><span className="row" style={{ gap: 6 }}>{t && <button className="btn btn-soft btn-sm" onClick={() => tCrud.openEdit(t)}><Pencil size={14} />עריכה</button>}<AddButton small label={t ? 'שוכר נוסף' : 'שוכר'} onClick={() => tCrud.openNew()} /></span></CardHead>
         {tenants.length > 1 && <div className="chips" style={{ marginBottom: 14 }}>{tenants.map((x, i) => <button key={x.id} className="chip" aria-pressed={x.id === t?.id} onClick={() => setTi(i)}>{x.name}</button>)}</div>}
-        {!t ? <Empty icon={UserRound} title="אין שוכר" text="הנכס מסומן בלי שוכר פעיל." /> : (
+        {!t ? <Empty icon={UserRound} title="אין שוכר" text="מוסיפים שוכר עם שם וטלפון. את השאר אפשר להשלים מצילום הת״ז או מהחוזה." /> : (
           <>
-            <div className="row" style={{ marginBottom: 16 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{t.name.slice(0, 1)}</span><div><b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b><div className="meta">בנכס מאז {longDate(t.since)}</div></div></div>
+            <div className="row" style={{ marginBottom: 16 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{t.name.slice(0, 1)}</span><div><b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b>{t.id_number && <div className="meta">ת״ז <span className="ltr">{t.id_number}</span></div>}</div></div>
             <div className="chips" style={{ marginBottom: 16 }}>
               {t.phone && <a className="chip" href={`tel:${t.phone}`}><Phone size={14} /><span className="ltr">{t.phone}</span></a>}
               {t.phone && <a className="chip" href={`https://wa.me/972${t.phone.replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} />וואטסאפ</a>}
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
-              <button className="chip" onClick={() => document.getElementById(`docs-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><IdCard size={14} />צילום ת״ז ומסמכים</button>
-              <button className="chip" onClick={() => document.getElementById(`secure-${p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><ShieldCheck size={14} />בטחונות וערבויות</button>
+              <button className="chip" onClick={() => jump(`docs-${t.id}`)}><IdCard size={14} />צילום ת״ז ומסמכים</button>
             </div>
-            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
+            {(t.birth_date || t.id_details?.address || t.id_details?.expiry_date || t.note) && <dl className="kv">{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>}
           </>
         )}
       </Card>
 
-      {t && <TenantDocs p={p} t={t} />}
-      <Card className="lg-7 md-12">
-        <CardHead title="הסכם שכירות" sub={cur ? `${longDate(cur.start)} – ${longDate(cur.end)}` : undefined}>{cur ? <button className="btn btn-soft btn-sm" onClick={() => lCrud.openEdit(cur)}><Pencil size={14} />עריכה</button> : null}<AddButton small label={cur ? 'חידוש' : 'חוזה'} onClick={() => lCrud.openNew(cur ? { start: cur.end, monthly_rent: cur.monthly_rent, indexation: cur.indexation, pay_method: cur.pay_method || t?.pay_method } : undefined)} /></CardHead>
-        {!cur ? <Empty icon={FileSignature} title="אין חוזה" text="הוסף את פרטי ההסכם כדי לקבל התראה לפני הסיום." /> : (
-          <>
-            <div className="spread" style={{ fontSize: 13, marginBottom: 6 }}><span className="muted">{daysUntil(cur.end) >= 0 ? `נשארו ${daysUntil(cur.end)} ימים` : 'החוזה הסתיים'}</span>{daysUntil(cur.end) <= 90 && <Badge kind={daysUntil(cur.end) <= 30 ? 'neg' : 'warn'}>זמן לחדש</Badge>}</div>
-            <Meter value={passed} max={total} tone={TONE} />
-            <div className="divider" />
-            <dl className="kv">
-              <dt>שכירות</dt><dd>{money(rentOn(cur))} לחודש{rentOn(cur) !== cur.monthly_rent ? <span className="meta"> (בתחילת החוזה {money(cur.monthly_rent)})</span> : null}</dd>
-              <dt>הצמדה</dt><dd>{cur.indexation}</dd>
-              {(cur.pay_method || t?.pay_method) && <><dt>אמצעי תשלום</dt><dd>{cur.pay_method || t?.pay_method}</dd></>}
-              <dt>בטוחות</dt><dd>{cur.guarantee || '—'}</dd>
-              {cur.link && <><dt>קישור לחוזה</dt><dd><a href={cur.link} target="_blank" rel="noreferrer">פתיחה</a></dd></>}
-            </dl>
-            <LeaseFiles l={cur} p={p} />
-            {sorted.length > 1 && <p className="meta" style={{ marginTop: 14 }}>{sorted.length - 1} חוזים קודמים שמורים.</p>}
-          </>
-        )}
-      </Card>
+      <LeaseCard p={p} cur={cur} older={Math.max(0, sorted.length - 1)} onEdit={() => setSettings(true)} onRenew={() => { if (cur) { renewLease(p, cur); toast('נפתח חוזה חדש שמתחיל אחרי הנוכחי. עדכן את התקופות והמחיר.'); } }} />
       {cur && <LeasePeriodsCard l={cur} p={p} />}
-      <TenantDocs p={p} />
-      {tCrud.sheet}{lCrud.sheet}
+      <TenantDocs p={p} lease={cur} className={cur ? 'lg-6 md-12' : 'lg-12'} />
+      {t && <TenantDocs p={p} t={t} className="lg-12" />}
+      {settings && cur && <LeaseSettingsSheet l={cur} onClose={() => setSettings(false)} />}
+      {tCrud.sheet}
     </Stagger>
   );
 }

@@ -501,3 +501,47 @@ export async function scanIdDocs(files: { mime: string; data: string }[]) {
   if (j.id_number) j.id_number = String(j.id_number).replace(/\D/g, '');
   return j;
 }
+
+/* ---- Signed lease (PDF / scans) → periods, prices, grace, options, guarantees ---- */
+const N = { type: 'NUMBER' } as const;
+const LEASE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    start: S, end: S, monthly_rent: N,
+    indexation: { type: 'STRING', enum: ['ללא', 'מדד המחירים לצרכן', 'דולר'] },
+    pay_method: { type: 'STRING', enum: ['העברה בנקאית', 'צ׳קים', 'הוראת קבע', 'מזומן', ''] },
+    pay_day: N,
+    periods: {
+      type: 'ARRAY',
+      items: { type: 'OBJECT', properties: { kind: { type: 'STRING', enum: ['base', 'option', 'grace'] }, start: S, end: S, rent: N, notice_days: N, terms: S }, required: ['kind', 'start', 'end'] },
+    },
+    guarantee: S,
+    tenants: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: S, id_number: S, phone: S, email: S } } },
+    landlord: S, address: S, deposit: N, notes: S,
+  },
+  required: ['periods'],
+};
+const LEASE_PROMPT = `זה חוזה שכירות (סריקה או PDF), אולי בכמה עמודים או קבצים. קרא את כולו וחלץ את התנאים.
+חלץ רק מה שכתוב בפועל. מה שלא מופיע: השאר ריק. אל תנחש.
+- כל התאריכים בפורמט YYYY-MM-DD. בחוזים ישראליים התאריך כתוב יום.חודש.שנה או במילים.
+- periods: כל תקופה בנפרד, לפי הסדר:
+  - kind "base": תקופת השכירות עצמה. אם המחיר משתנה בין שנים או תקופות, כל מחיר הוא תקופה נפרדת.
+  - kind "option": תקופת אופציה (הארכה) שהשוכר רשאי לממש. notice_days = כמה ימים מראש צריך להודיע על מימוש.
+  - kind "grace": תקופה בתחילת החוזה שבה השוכר בנכס ולא משלם (rent 0).
+  - rent = שכר דירה לחודש בשקלים לתקופה. אם כתוב עלייה באחוזים, חשב את הסכום.
+  - terms: תנאים מיוחדים לתקופה, במשפט קצר (למשל "עלייה של 5%", "בכפוף להודעה בכתב").
+- start/end של החוזה: תחילת התקופה הראשונה וסוף תקופת השכירות (בלי אופציות שלא מומשו). monthly_rent = המחיר בתחילת החוזה.
+- guarantee: כל הבטוחות במשפט אחד (ערבות בנקאית וסכום, שטר חוב וסכום, ערבים, צ׳קים, פיקדון).
+- tenants: השוכרים כפי שמופיעים בחוזה. id_number 9 ספרות בלי מקפים.
+- notes: דבר חשוב שלא נכנס לשדות, במשפט או שניים.`;
+
+/** The signed lease file(s) → the lease's terms, for the person to confirm. */
+export async function scanLease(files: { mime: string; data: string }[]) {
+  const out = await call({
+    contents: [{ role: 'user', parts: [...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } })), { text: LEASE_PROMPT }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: LEASE_SCHEMA },
+  });
+  const j = JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+  for (const t of j.tenants ?? []) if (t.id_number) t.id_number = String(t.id_number).replace(/\D/g, '');
+  return j;
+}
