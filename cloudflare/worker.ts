@@ -17,6 +17,7 @@ import notify from '../api/notify';
 import push from '../api/push';
 import statusCheck from '../api/status-check';
 import t from '../api/t';
+import tenant from '../api/tenant';
 import { Buffer } from 'node:buffer';
 import whatsappWebhook, { processEvents as processWhatsApp } from '../api/whatsapp-webhook';
 import sendOtp from '../api/auth/send-otp';
@@ -35,7 +36,7 @@ interface Env {
 
 const ROUTES: Record<string, (req: any, res: any) => unknown> = {
   google, health, integrations, invite, marketing, notify, push,
-  'status-check': statusCheck, t, 'whatsapp-webhook': whatsappWebhook,
+  'status-check': statusCheck, t, tenant, 'whatsapp-webhook': whatsappWebhook,
   'auth/send-otp': sendOtp, 'auth/verify-otp': verifyOtp,
 };
 const RAW_BODY = new Set(['whatsapp-webhook']); // signature is checked on the raw bytes

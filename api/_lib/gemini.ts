@@ -465,3 +465,39 @@ export async function transcribeVoice(base64: string, mimeType: string): Promise
   const raw = out.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '';
   try { return String(JSON.parse(raw).text ?? '').trim(); } catch { return raw.trim(); }
 }
+
+/* ---- Israeli ID card / passport → identity details (tenant file) ---- */
+const S = { type: 'STRING' } as const;
+const ID_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    doc_type: { type: 'STRING', enum: ['biometric_id', 'old_id', 'passport', 'driving_license', 'appendix', 'other'] },
+    first_name: S, last_name: S, full_name: S, first_name_en: S, last_name_en: S,
+    id_number: S, birth_date: S, gender: S, place_of_birth: S, father_name: S, mother_name: S,
+    issue_date: S, expiry_date: S, address: S, city: S, marital_status: S, spouse_name: S, previous_name: S,
+    children: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: S, id_number: S, birth_date: S } } },
+    notes: S,
+  },
+  required: ['doc_type'],
+};
+const ID_PROMPT = `אלה תמונות של תעודה מזהה ישראלית: תעודת זהות (ביומטרית או ישנה), ואולי גם הצד האחורי, הספח, דרכון או רישיון נהיגה.
+לפעמים קדימה ואחורה בתמונה אחת, לפעמים בשתי תמונות. חבר את כל המידע מכל התמונות לרשומה אחת של אותו אדם.
+חלץ רק מה שכתוב בפועל. שדה שלא מופיע או לא קריא: השאר ריק. אל תנחש.
+- שמות בעברית כפי שהם כתובים. full_name = שם פרטי + שם משפחה.
+- id_number: 9 ספרות בלבד, בלי רווחים ומקפים (כולל ספרת ביקורת).
+- כל התאריכים בפורמט YYYY-MM-DD. בתעודות ישראליות התאריך מודפס יום.חודש.שנה.
+- gender: "זכר" או "נקבה".
+- address ו-city: מהספח, אם הוא מצורף.
+- children: מהספח, אם מופיעים.
+- notes: משהו חשוב שלא נכנס לשדות (למשל שהתעודה פגה), במשפט קצר.`;
+
+/** One or more photos/PDFs of an ID (front, back, appendix) → the person's details. */
+export async function scanIdDocs(files: { mime: string; data: string }[]) {
+  const out = await call({
+    contents: [{ role: 'user', parts: [...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.data } })), { text: ID_PROMPT }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: ID_SCHEMA },
+  });
+  const j = JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+  if (j.id_number) j.id_number = String(j.id_number).replace(/\D/g, '');
+  return j;
+}

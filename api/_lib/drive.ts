@@ -41,7 +41,7 @@ async function folder(token: string, key: string, name: string, parent: string |
 }
 
 const KIND_LABEL: Record<string, string> = {
-  id_front: 'תז קדמי', id_back: 'תז אחורי', id_appendix: 'ספח', passport_license: 'דרכון או רישיון', payslips: 'תלוש שכר', bank: 'דפי חשבון',
+  id: 'תעודת זהות', id_front: 'תז קדמי', id_back: 'תז אחורי', id_appendix: 'ספח', passport_license: 'דרכון או רישיון', payslips: 'תלוש שכר', bank: 'דפי חשבון',
   employment: 'אישור העסקה', guarantor_id: 'תז ערב', guarantor_income: 'הכנסות ערב', promissory_note: 'שטר חוב', checks: 'צקים', bank_guarantee: 'ערבות בנקאית',
   signed_lease: 'חוזה חתום', other: 'מסמך',
 };
