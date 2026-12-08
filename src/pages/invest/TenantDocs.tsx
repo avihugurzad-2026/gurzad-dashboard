@@ -116,8 +116,9 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
   const cur = kind ? DOC_KINDS.find((k) => k.key === kind) : null;
 
   return (
-    <Card className="lg-12">
-      <CardHead title={`תיק מסמכים · ${t.name}`} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך · {have}/{need.length} מסמכי בסיס</span>}>
+    <Card className="lg-7 md-12">
+      <span id={`docs-${t.id}`} style={{ position: 'relative', top: -90 }} />
+      <CardHead title={`ת״ז ומסמכים · ${t.name}`} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך · {have}/{need.length} מסמכי בסיס</span>}>
         {drive && (!drive.drive
           ? <button className="btn btn-soft btn-sm" onClick={() => void connectDrive()}><HardDrive size={14} />{drive.connected ? 'אישור גיבוי לדרייב' : 'חיבור דרייב לגיבוי'}</button>
           : docs.length > 0 && (inDrive < docs.length

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
 import { store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
@@ -214,12 +214,14 @@ function LeaseTab({ p }: { p: Rec }) {
               {t.phone && <a className="chip" href={`tel:${t.phone}`}><Phone size={14} /><span className="ltr">{t.phone}</span></a>}
               {t.phone && <a className="chip" href={`https://wa.me/972${t.phone.replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} />וואטסאפ</a>}
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
+              <button className="chip" onClick={() => document.getElementById(`docs-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><IdCard size={14} />צילום ת״ז ומסמכים</button>
             </div>
             <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
           </>
         )}
       </Card>
 
+      {t && <TenantDocs p={p} t={t} />}
       <Card className="lg-7 md-12">
         <CardHead title="הסכם שכירות" sub={cur ? `${longDate(cur.start)} – ${longDate(cur.end)}` : undefined}>{cur ? <button className="btn btn-soft btn-sm" onClick={() => lCrud.openEdit(cur)}><Pencil size={14} />עריכה</button> : null}<AddButton small label={cur ? 'חידוש' : 'חוזה'} onClick={() => lCrud.openNew(cur ? { start: cur.end, monthly_rent: cur.monthly_rent, indexation: cur.indexation } : undefined)} /></CardHead>
         {!cur ? <Empty icon={FileSignature} title="אין חוזה" text="הוסף את פרטי ההסכם כדי לקבל התראה לפני הסיום." /> : (
@@ -238,7 +240,6 @@ function LeaseTab({ p }: { p: Rec }) {
           </>
         )}
       </Card>
-      {t && <TenantDocs p={p} t={t} />}
       {tCrud.sheet}{lCrud.sheet}
     </Stagger>
   );
