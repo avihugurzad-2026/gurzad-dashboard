@@ -102,11 +102,14 @@ const PTABS = [
 ] as const;
 type PTab = (typeof PTABS)[number]['value'];
 
+const HIDE_RENT = ['monthly_rent'], NO_HIDE: string[] = [];
 export function Property() {
   const { propId, tab = 'details' } = useParams();
   const nav = useNavigate();
   const p = useRecord('properties', propId);
-  const crud = useCrud('properties');
+  const leaseCount = useCollection('leases', (l) => l.property_id === propId, [propId]).length;
+  // With a lease, the rent comes from its periods; the property form doesn't ask for it twice.
+  const crud = useCrud('properties', undefined, { hide: leaseCount ? HIDE_RENT : NO_HIDE });
   const tasks = useCollection('prop_tasks', (t) => t.property_id === propId && !t.done, [propId]);
   const photos = useCollection('photos', (t) => t.property_id === propId, [propId]);
   const handovers = useCollection('ho_protocols', (t) => t.property_id === propId && !t.locked_at, [propId]);
