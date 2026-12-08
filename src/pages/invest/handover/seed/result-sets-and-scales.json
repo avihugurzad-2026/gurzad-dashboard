@@ -1,0 +1,332 @@
+{
+  "result_sets": [
+    {
+      "key": "contractor_check",
+      "labels": {
+        "he": "בדיקת קבלן",
+        "en": "Contractor check"
+      },
+      "default": "unset",
+      "options": [
+        {
+          "key": "unset",
+          "labels": {
+            "he": "לא סומן",
+            "en": "Not marked"
+          },
+          "color": "#CFD8DC",
+          "counts_as_done": false
+        },
+        {
+          "key": "ok",
+          "labels": {
+            "he": "תקין",
+            "en": "OK"
+          },
+          "color": "#2E7D32"
+        },
+        {
+          "key": "defect",
+          "labels": {
+            "he": "ליקוי",
+            "en": "Defect"
+          },
+          "color": "#C62828",
+          "creates_entry_type": "defect"
+        },
+        {
+          "key": "missing",
+          "labels": {
+            "he": "חסר",
+            "en": "Missing"
+          },
+          "color": "#6A1B9A",
+          "creates_entry_type": "missing"
+        },
+        {
+          "key": "incomplete",
+          "labels": {
+            "he": "להשלמה",
+            "en": "To complete"
+          },
+          "color": "#EF6C00",
+          "creates_entry_type": "to_complete"
+        },
+        {
+          "key": "not_checked",
+          "labels": {
+            "he": "לא נבדק",
+            "en": "Not inspected"
+          },
+          "color": "#9E9E9E",
+          "requires_note": true
+        },
+        {
+          "key": "na",
+          "labels": {
+            "he": "לא רלוונטי",
+            "en": "N/A"
+          },
+          "color": "#B0BEC5"
+        }
+      ]
+    },
+    {
+      "key": "tenant_condition",
+      "labels": {
+        "he": "מצב (שוכר)",
+        "en": "Condition"
+      },
+      "default": "unset",
+      "options": [
+        {
+          "key": "unset",
+          "labels": {
+            "he": "לא סומן",
+            "en": "Not marked"
+          },
+          "color": "#CFD8DC",
+          "counts_as_done": false
+        },
+        {
+          "key": "excellent",
+          "labels": {
+            "he": "מצוין",
+            "en": "Excellent"
+          },
+          "color": "#1B5E20",
+          "definition_en": "As new / recently installed, no visible marks"
+        },
+        {
+          "key": "good",
+          "labels": {
+            "he": "טוב",
+            "en": "Good"
+          },
+          "color": "#43A047",
+          "definition_en": "Minor signs of normal use only"
+        },
+        {
+          "key": "fair",
+          "labels": {
+            "he": "סביר",
+            "en": "Fair"
+          },
+          "color": "#F9A825",
+          "requires_note": true,
+          "creates_entry_type": "condition_note",
+          "definition_en": "Noticeable wear, marks or minor damage; fully functional"
+        },
+        {
+          "key": "poor",
+          "labels": {
+            "he": "ירוד",
+            "en": "Poor"
+          },
+          "color": "#EF6C00",
+          "requires_note": true,
+          "creates_entry_type": "condition_note",
+          "definition_en": "Significant wear or damage; functional issues possible"
+        },
+        {
+          "key": "damaged",
+          "labels": {
+            "he": "פגום",
+            "en": "Damaged"
+          },
+          "color": "#C62828",
+          "requires_note": true,
+          "creates_entry_type": "defect",
+          "definition_en": "Broken / not working — requires repair"
+        },
+        {
+          "key": "missing",
+          "labels": {
+            "he": "חסר",
+            "en": "Missing"
+          },
+          "color": "#6A1B9A",
+          "creates_entry_type": "missing",
+          "definition_en": "Item listed but not present"
+        },
+        {
+          "key": "na",
+          "labels": {
+            "he": "לא רלוונטי",
+            "en": "N/A"
+          },
+          "color": "#B0BEC5"
+        }
+      ]
+    }
+  ],
+  "scales": [
+    {
+      "key": "severity",
+      "labels": {
+        "he": "חומרה",
+        "en": "Severity"
+      },
+      "options": [
+        {
+          "key": "critical",
+          "labels": {
+            "he": "קריטי",
+            "en": "Critical"
+          },
+          "color": "#C62828",
+          "default_days": 2,
+          "description_he": "בטיחות / תקינה / חדירת מים"
+        },
+        {
+          "key": "major",
+          "labels": {
+            "he": "מהותי",
+            "en": "Major"
+          },
+          "color": "#EF6C00",
+          "default_days": 14,
+          "description_he": "פוגע בתפקוד, עמידות או חוזה"
+        },
+        {
+          "key": "minor",
+          "labels": {
+            "he": "קל",
+            "en": "Minor"
+          },
+          "color": "#F9A825",
+          "default_days": 30,
+          "description_he": "איכות ביצוע / גימור"
+        },
+        {
+          "key": "cosmetic",
+          "labels": {
+            "he": "קוסמטי",
+            "en": "Cosmetic"
+          },
+          "color": "#607D8B",
+          "default_days": 60,
+          "description_he": "מראה בלבד"
+        }
+      ]
+    },
+    {
+      "key": "priority",
+      "labels": {
+        "he": "עדיפות",
+        "en": "Priority"
+      },
+      "options": [
+        {
+          "key": "high",
+          "labels": {
+            "he": "גבוהה",
+            "en": "High"
+          },
+          "color": "#C62828",
+          "default_days": 3
+        },
+        {
+          "key": "normal",
+          "labels": {
+            "he": "רגילה",
+            "en": "Normal"
+          },
+          "color": "#1565C0",
+          "default_days": 30
+        },
+        {
+          "key": "low",
+          "labels": {
+            "he": "נמוכה",
+            "en": "Low"
+          },
+          "color": "#78909C",
+          "default_days": 60
+        }
+      ]
+    },
+    {
+      "key": "cleanliness",
+      "labels": {
+        "he": "ניקיון",
+        "en": "Cleanliness"
+      },
+      "options": [
+        {
+          "key": "professional",
+          "labels": {
+            "he": "ניקיון מקצועי",
+            "en": "Professionally cleaned"
+          },
+          "color": "#00796B"
+        },
+        {
+          "key": "clean",
+          "labels": {
+            "he": "נקי",
+            "en": "Clean"
+          },
+          "color": "#26A69A"
+        },
+        {
+          "key": "fair",
+          "labels": {
+            "he": "סביר",
+            "en": "Fair"
+          },
+          "color": "#F9A825"
+        },
+        {
+          "key": "dirty",
+          "labels": {
+            "he": "מלוכלך",
+            "en": "Dirty"
+          },
+          "color": "#C62828"
+        }
+      ]
+    },
+    {
+      "key": "overall_condition",
+      "labels": {
+        "he": "מצב כללי",
+        "en": "Overall condition"
+      },
+      "options": [
+        {
+          "key": "excellent",
+          "labels": {
+            "he": "מצוין",
+            "en": "Excellent"
+          },
+          "color": "#1B5E20"
+        },
+        {
+          "key": "good",
+          "labels": {
+            "he": "טוב",
+            "en": "Good"
+          },
+          "color": "#43A047"
+        },
+        {
+          "key": "fair",
+          "labels": {
+            "he": "סביר",
+            "en": "Fair"
+          },
+          "color": "#F9A825"
+        },
+        {
+          "key": "poor",
+          "labels": {
+            "he": "ירוד",
+            "en": "Poor"
+          },
+          "color": "#EF6C00"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1879 @@
+{
+  "key": "contractor",
+  "version": 1,
+  "labels": {
+    "he": "מסירת דירה מקבלן",
+    "en": "Apartment Handover (Contractor)"
+  },
+  "icon": "hard-hat",
+  "pdf_layout": "contractor_snagging",
+  "default_pdf_language": "en",
+  "checklist_result_set": "contractor_check",
+  "entry_types_enabled": [
+    "defect",
+    "missing",
+    "to_complete",
+    "request",
+    "upgrade_check",
+    "meter_reading",
+    "key_item",
+    "document_delivered",
+    "note"
+  ],
+  "inspection_types": [
+    {
+      "key": "pre_handover",
+      "labels": {
+        "he": "סיור מקדים",
+        "en": "Pre-handover inspection"
+      }
+    },
+    {
+      "key": "handover",
+      "labels": {
+        "he": "מסירה",
+        "en": "Handover"
+      }
+    },
+    {
+      "key": "reinspection",
+      "labels": {
+        "he": "בדיקה חוזרת",
+        "en": "Re-inspection"
+      },
+      "carries_open_entries": true
+    },
+    {
+      "key": "post_handover_claim",
+      "labels": {
+        "he": "ליקוי לאחר מסירה",
+        "en": "Post-handover claim"
+      }
+    }
+  ],
+  "party_roles": [
+    {
+      "key": "contractor_rep",
+      "labels": {
+        "he": "נציג הקבלן",
+        "en": "Contractor representative"
+      },
+      "signature_required": true
+    },
+    {
+      "key": "buyer",
+      "labels": {
+        "he": "רוכש",
+        "en": "Buyer"
+      },
+      "signature_required": true,
+      "multiple": true
+    },
+    {
+      "key": "inspector",
+      "labels": {
+        "he": "בודק מטעם הרוכש",
+        "en": "Buyer's inspector"
+      },
+      "signature_required": false
+    },
+    {
+      "key": "attorney",
+      "labels": {
+        "he": "מיופה כוח",
+        "en": "Attorney"
+      },
+      "signature_required": false
+    }
+  ],
+  "protocol_fields": [
+    {
+      "key": "project_name",
+      "type": "text",
+      "labels": {
+        "he": "שם הפרויקט",
+        "en": "Project"
+      },
+      "required": true,
+      "show_in_pdf": true
+    },
+    {
+      "key": "developer",
+      "type": "text",
+      "labels": {
+        "he": "יזם / קבלן",
+        "en": "Developer"
+      },
+      "required": true,
+      "show_in_pdf": true
+    },
+    {
+      "key": "address",
+      "type": "text",
+      "labels": {
+        "he": "כתובת",
+        "en": "Address"
+      },
+      "required": true,
+      "show_in_pdf": true
+    },
+    {
+      "key": "gush_helka",
+      "type": "text",
+      "labels": {
+        "he": "גוש / חלקה / תת־חלקה",
+        "en": "Block / Parcel / Sub-parcel"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "building",
+      "type": "text",
+      "labels": {
+        "he": "בניין",
+        "en": "Building"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "floor",
+      "type": "number",
+      "labels": {
+        "he": "קומה",
+        "en": "Floor"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "unit_no",
+      "type": "text",
+      "labels": {
+        "he": "מספר דירה",
+        "en": "Unit"
+      },
+      "required": true,
+      "show_in_pdf": true
+    },
+    {
+      "key": "rooms",
+      "type": "number",
+      "labels": {
+        "he": "מספר חדרים",
+        "en": "Rooms"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "area_spec",
+      "type": "number",
+      "labels": {
+        "he": "שטח לפי מפרט (מ\"ר)",
+        "en": "Area – spec (m²)"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "area_measured",
+      "type": "number",
+      "labels": {
+        "he": "שטח שנמדד (מ\"ר)",
+        "en": "Area – measured (m²)"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "storage_no",
+      "type": "text",
+      "labels": {
+        "he": "מספר מחסן",
+        "en": "Storage no."
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "parking_nos",
+      "type": "text",
+      "labels": {
+        "he": "מספרי חניה",
+        "en": "Parking nos."
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "contract_no",
+      "type": "text",
+      "labels": {
+        "he": "מספר חוזה",
+        "en": "Contract no."
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "form4_status",
+      "type": "select",
+      "labels": {
+        "he": "טופס 4",
+        "en": "Form 4"
+      },
+      "required": false,
+      "show_in_pdf": true,
+      "options": [
+        {
+          "key": "issued",
+          "labels": {
+            "he": "התקבל",
+            "en": "Issued"
+          }
+        },
+        {
+          "key": "pending",
+          "labels": {
+            "he": "בתהליך",
+            "en": "Pending"
+          }
+        },
+        {
+          "key": "none",
+          "labels": {
+            "he": "לא התקבל",
+            "en": "Not issued"
+          }
+        }
+      ]
+    },
+    {
+      "key": "form4_date",
+      "type": "date",
+      "labels": {
+        "he": "תאריך טופס 4",
+        "en": "Form 4 date"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "handover_datetime",
+      "type": "datetime",
+      "labels": {
+        "he": "מועד המסירה",
+        "en": "Handover date & time"
+      },
+      "required": true,
+      "show_in_pdf": true
+    },
+    {
+      "key": "possession_delivered",
+      "type": "checkbox",
+      "labels": {
+        "he": "חזקה ומפתחות נמסרו",
+        "en": "Possession & keys delivered"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "not_inspected",
+      "type": "textarea",
+      "labels": {
+        "he": "פריטים שלא נבדקו",
+        "en": "Items not inspected"
+      },
+      "required": false,
+      "show_in_pdf": true
+    },
+    {
+      "key": "buyer_reservation",
+      "type": "textarea",
+      "labels": {
+        "he": "הסתייגות הרוכש",
+        "en": "Buyer's reservation"
+      },
+      "required": false,
+      "show_in_pdf": true,
+      "default_value_ref": "legal_texts.buyer_reservation"
+    },
+    {
+      "key": "contractor_notes",
+      "type": "textarea",
+      "labels": {
+        "he": "הערות הקבלן",
+        "en": "Contractor's notes"
+      },
+      "required": false,
+      "show_in_pdf": true
+    }
+  ],
+  "protocol_attachments": {
+    "enabled": true,
+    "suggested": [
+      "cover_photo",
+      "specification",
+      "plan",
+      "tenant_changes_annex",
+      "power_of_attorney"
+    ]
+  },
+  "areas": [
+    {
+      "key": "entrance_hallway",
+      "labels": {
+        "he": "כניסה ומבואה",
+        "en": "Entrance / Hallway"
+      },
+      "icon": "door-open",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "entrance_door_security_door_leaf_frame_peephole_",
+          "labels": {
+            "he": "דלת כניסה – דלת ביטחון, כנף, משקוף, עינית, מחזיר",
+            "en": "Entrance door – security door, leaf, frame, peephole, closer"
+          },
+          "sort": 0
+        },
+        {
+          "key": "multi_point_lock_keys_count",
+          "labels": {
+            "he": "מנעול רב־בריחי וספירת מפתחות",
+            "en": "Multi-point lock & keys count"
+          },
+          "sort": 1
+        },
+        {
+          "key": "electrical_panel_labelling_rcd_test_spare_breake",
+          "labels": {
+            "he": "לוח חשמל – שילוט, בדיקת פחת, מקומות פנויים",
+            "en": "Electrical panel – labelling, RCD test, spare breakers"
+          },
+          "sort": 2
+        },
+        {
+          "key": "communication_cabinet",
+          "labels": {
+            "he": "ארון תקשורת",
+            "en": "Communication cabinet"
+          },
+          "sort": 3
+        },
+        {
+          "key": "intercom_video_screen",
+          "labels": {
+            "he": "אינטרקום / מסך וידאו",
+            "en": "Intercom / video screen"
+          },
+          "sort": 4
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "living_room",
+      "labels": {
+        "he": "סלון",
+        "en": "Living Room"
+      },
+      "icon": "sofa",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "windows",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "ac_infrastructure_drain_power_piping_condenser_l",
+          "labels": {
+            "he": "הכנה למזגן – ניקוז, חשמל, צנרת, מיקום מעבה",
+            "en": "AC infrastructure – drain, power, piping, condenser location"
+          },
+          "sort": 0
+        },
+        {
+          "key": "balcony_door_sliding_threshold_sealing",
+          "labels": {
+            "he": "דלת יציאה למרפסת – הזזה, סף, איטום",
+            "en": "Balcony door – sliding, threshold, sealing"
+          },
+          "sort": 1
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "dining_area",
+      "labels": {
+        "he": "פינת אוכל",
+        "en": "Dining Area"
+      },
+      "icon": "utensils",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "electrical"
+      ],
+      "checklist_items": [],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "kitchen",
+      "labels": {
+        "he": "מטבח",
+        "en": "Kitchen"
+      },
+      "icon": "chef-hat",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "windows",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "cabinets_doors_hinges_drawers_alignment",
+          "labels": {
+            "he": "ארונות – דלתות, צירים, מגירות, יישור",
+            "en": "Cabinets – doors, hinges, drawers, alignment"
+          },
+          "sort": 0
+        },
+        {
+          "key": "countertop_cracks_scratches_joints_sealing",
+          "labels": {
+            "he": "משטח עבודה – סדקים, שריטות, חיבורים, איטום",
+            "en": "Countertop – cracks, scratches, joints, sealing"
+          },
+          "sort": 1
+        },
+        {
+          "key": "sink_tap_pressure_leaks_drainage",
+          "labels": {
+            "he": "כיור וברז – לחץ, נזילות, ניקוז",
+            "en": "Sink & tap – pressure, leaks, drainage"
+          },
+          "sort": 2
+        },
+        {
+          "key": "under_sink_siphon_shut_off_valves_leaks",
+          "labels": {
+            "he": "מתחת לכיור – סיפון, ברזי ניתוק, נזילות",
+            "en": "Under-sink – siphon, shut-off valves, leaks"
+          },
+          "sort": 3
+        },
+        {
+          "key": "dishwasher_preparation_water_drain_power",
+          "labels": {
+            "he": "הכנה למדיח – מים, ניקוז, חשמל",
+            "en": "Dishwasher preparation – water, drain, power"
+          },
+          "sort": 4
+        },
+        {
+          "key": "oven_hob_preparation_power_gas_point",
+          "labels": {
+            "he": "הכנה לתנור/כיריים – חשמל / נקודת גז",
+            "en": "Oven/hob preparation – power / gas point"
+          },
+          "sort": 5
+        },
+        {
+          "key": "gas_point_capped_location",
+          "labels": {
+            "he": "נקודת גז – פקוקה, מיקום",
+            "en": "Gas point – capped, location"
+          },
+          "sort": 6
+        },
+        {
+          "key": "hood_exhaust_duct_opening",
+          "labels": {
+            "he": "פתח לקולט אדים",
+            "en": "Hood exhaust – duct opening"
+          },
+          "sort": 7
+        },
+        {
+          "key": "backsplash_tiles",
+          "labels": {
+            "he": "חיפוי קיר",
+            "en": "Backsplash tiles"
+          },
+          "sort": 8
+        },
+        {
+          "key": "fridge_niche_socket_water_point",
+          "labels": {
+            "he": "גומחת מקרר – שקע, נקודת מים",
+            "en": "Fridge niche – socket, water point"
+          },
+          "sort": 9
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "hallway_corridor",
+      "labels": {
+        "he": "מסדרון",
+        "en": "Hallway / Corridor"
+      },
+      "icon": "move-horizontal",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "electrical"
+      ],
+      "checklist_items": [],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "master_bedroom",
+      "labels": {
+        "he": "חדר שינה הורים",
+        "en": "Master Bedroom"
+      },
+      "icon": "bed-double",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "doors",
+        "windows",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "ac_infrastructure",
+          "labels": {
+            "he": "הכנה למזגן",
+            "en": "AC infrastructure"
+          },
+          "sort": 0
+        },
+        {
+          "key": "built_in_wardrobe_if_specified",
+          "labels": {
+            "he": "ארון קיר (אם במפרט)",
+            "en": "Built-in wardrobe if specified"
+          },
+          "sort": 1
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "bedroom",
+      "labels": {
+        "he": "חדר שינה",
+        "en": "Bedroom"
+      },
+      "icon": "bed",
+      "is_repeatable": true,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "doors",
+        "windows",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "ac_infrastructure",
+          "labels": {
+            "he": "הכנה למזגן",
+            "en": "AC infrastructure"
+          },
+          "sort": 0
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "mamad_safe_room",
+      "labels": {
+        "he": "ממ\"ד",
+        "en": "Mamad / Safe Room"
+      },
+      "icon": "shield",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling"
+      ],
+      "checklist_items": [
+        {
+          "key": "blast_door_closes_locks_fully_seal_continuous_no",
+          "labels": {
+            "he": "דלת הדף – נסגרת וננעלת עד הסוף, אטם רציף, אין אור חודר",
+            "en": "Blast door – closes & locks fully, seal continuous, no light gap"
+          },
+          "sort": 0
+        },
+        {
+          "key": "blast_door_handles_latches",
+          "labels": {
+            "he": "דלת הדף – ידיות ובריחים",
+            "en": "Blast door – handles & latches"
+          },
+          "sort": 1
+        },
+        {
+          "key": "steel_window_opens_closes_freely_latches_seals",
+          "labels": {
+            "he": "חלון פלדה – פתיחה וסגירה, בריחים, אטמים",
+            "en": "Steel window – opens/closes freely, latches, seals"
+          },
+          "sort": 2
+        },
+        {
+          "key": "glass_window_shutter_in_front_of_steel_window",
+          "labels": {
+            "he": "חלון זכוכית ותריס מול חלון הפלדה",
+            "en": "Glass window & shutter in front of steel window"
+          },
+          "sort": 3
+        },
+        {
+          "key": "ventilation_openings_covers",
+          "labels": {
+            "he": "פתחי אוורור ומכסים",
+            "en": "Ventilation openings & covers"
+          },
+          "sort": 4
+        },
+        {
+          "key": "filtration_system_preparation_per_spec",
+          "labels": {
+            "he": "מערכת סינון / הכנה לפי מפרט",
+            "en": "Filtration system / preparation per spec"
+          },
+          "sort": 5
+        },
+        {
+          "key": "sealing_certificate_is_4577_received",
+          "labels": {
+            "he": "תעודת אטימות (ת\"י 4577) התקבלה",
+            "en": "Sealing certificate (IS 4577) received"
+          },
+          "sort": 6
+        },
+        {
+          "key": "electrical_communication_points_per_spec",
+          "labels": {
+            "he": "נקודות חשמל ותקשורת לפי מפרט",
+            "en": "Electrical & communication points per spec"
+          },
+          "sort": 7
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "bathroom_shower",
+      "labels": {
+        "he": "חדר רחצה / מקלחת",
+        "en": "Bathroom / Shower"
+      },
+      "icon": "bath",
+      "is_repeatable": true,
+      "checklist_blocks": [
+        "doors"
+      ],
+      "checklist_items": [
+        {
+          "key": "wall_tiles_cracks_alignment_grout",
+          "labels": {
+            "he": "חיפוי קירות – סדקים, יישור, רובה",
+            "en": "Wall tiles – cracks, alignment, grout"
+          },
+          "sort": 0
+        },
+        {
+          "key": "floor_slope_to_drain_run_water_several_minutes",
+          "labels": {
+            "he": "שיפועים לניקוז – הזרמת מים מספר דקות",
+            "en": "Floor slope to drain – run water several minutes"
+          },
+          "sort": 1
+        },
+        {
+          "key": "floor_drain_flow_cover",
+          "labels": {
+            "he": "מחסום רצפה – זרימה, מכסה",
+            "en": "Floor drain – flow, cover"
+          },
+          "sort": 2
+        },
+        {
+          "key": "shower_bath_enclosure_sealing_silicone",
+          "labels": {
+            "he": "מקלחון/אמבטיה – מחיצה, איטום, סיליקון",
+            "en": "Shower/bath – enclosure, sealing, silicone"
+          },
+          "sort": 3
+        },
+        {
+          "key": "mixer_taps_hot_cold_pressure_leaks",
+          "labels": {
+            "he": "ברזים – חם/קר, לחץ, נזילות",
+            "en": "Mixer taps – hot/cold, pressure, leaks"
+          },
+          "sort": 4
+        },
+        {
+          "key": "washbasin_vanity_fixing_siphon_leaks",
+          "labels": {
+            "he": "כיור וארון – קיבוע, סיפון, נזילות",
+            "en": "Washbasin & vanity – fixing, siphon, leaks"
+          },
+          "sort": 5
+        },
+        {
+          "key": "toilet_flush_fixing_leaks_seat",
+          "labels": {
+            "he": "אסלה – הדחה, קיבוע, נזילות, מושב",
+            "en": "Toilet – flush, fixing, leaks, seat"
+          },
+          "sort": 6
+        },
+        {
+          "key": "ventilation_window_or_exhaust_fan",
+          "labels": {
+            "he": "אוורור – חלון או מאוורר",
+            "en": "Ventilation – window or exhaust fan"
+          },
+          "sort": 7
+        },
+        {
+          "key": "mirror_accessories_per_spec",
+          "labels": {
+            "he": "מראה ואביזרים לפי מפרט",
+            "en": "Mirror & accessories per spec"
+          },
+          "sort": 8
+        },
+        {
+          "key": "electrical_protected_sockets_water_heater_switch",
+          "labels": {
+            "he": "חשמל – שקעים מוגנים, מפסק דוד וטיימר",
+            "en": "Electrical – protected sockets, water heater switch & timer"
+          },
+          "sort": 9
+        },
+        {
+          "key": "moisture_in_adjacent_walls",
+          "labels": {
+            "he": "רטיבות בקירות סמוכים",
+            "en": "Moisture in adjacent walls"
+          },
+          "sort": 10
+        },
+        {
+          "key": "ceiling",
+          "labels": {
+            "he": "תקרה",
+            "en": "Ceiling"
+          },
+          "sort": 11
+        }
+      ],
+      "children": [
+        {
+          "key": "shower_enclosure",
+          "labels": {
+            "he": "מקלחון",
+            "en": "Shower Enclosure"
+          },
+          "icon": "shower-head",
+          "is_repeatable": false,
+          "checklist_blocks": [],
+          "checklist_items": [
+            {
+              "key": "glass_screen_fixing_hinges",
+              "labels": {
+                "he": "מחיצת זכוכית – קיבוע, צירים",
+                "en": "Glass screen – fixing, hinges"
+              },
+              "sort": 0
+            },
+            {
+              "key": "silicone_joints",
+              "labels": {
+                "he": "מישקי סיליקון",
+                "en": "Silicone joints"
+              },
+              "sort": 1
+            }
+          ],
+          "children": [],
+          "suggested_entry_types": [],
+          "attachments": {
+            "wide_photo_required": false
+          }
+        }
+      ],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "guest_toilet",
+      "labels": {
+        "he": "שירותי אורחים",
+        "en": "Guest Toilet"
+      },
+      "icon": "toilet",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "doors",
+        "walls_ceiling",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "toilet",
+          "labels": {
+            "he": "אסלה",
+            "en": "Toilet"
+          },
+          "sort": 0
+        },
+        {
+          "key": "washbasin_tap",
+          "labels": {
+            "he": "כיור וברז",
+            "en": "Washbasin & tap"
+          },
+          "sort": 1
+        },
+        {
+          "key": "ventilation",
+          "labels": {
+            "he": "אוורור",
+            "en": "Ventilation"
+          },
+          "sort": 2
+        },
+        {
+          "key": "tiles",
+          "labels": {
+            "he": "חיפוי",
+            "en": "Tiles"
+          },
+          "sort": 3
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "laundry_service_balcony",
+      "labels": {
+        "he": "מרפסת שירות",
+        "en": "Laundry / Service Balcony"
+      },
+      "icon": "washing-machine",
+      "is_repeatable": false,
+      "checklist_blocks": [
+        "floor",
+        "walls_ceiling",
+        "electrical"
+      ],
+      "checklist_items": [
+        {
+          "key": "washing_machine_point_water_drain_socket",
+          "labels": {
+            "he": "נקודת מכונת כביסה – מים, ניקוז, שקע",
+            "en": "Washing machine point – water, drain, socket"
+          },
+          "sort": 0
+        },
+        {
+          "key": "dryer_vent_opening",
+          "labels": {
+            "he": "פתח למייבש",
+            "en": "Dryer vent opening"
+          },
+          "sort": 1
+        },
+        {
+          "key": "laundry_screen_drying_rack_per_spec",
+          "labels": {
+            "he": "מסתור כביסה / מתקן תלייה",
+            "en": "Laundry screen / drying rack per spec"
+          },
+          "sort": 2
+        },
+        {
+          "key": "floor_drain_slope",
+          "labels": {
+            "he": "מחסום רצפה ושיפוע",
+            "en": "Floor drain & slope"
+          },
+          "sort": 3
+        },
+        {
+          "key": "ac_condenser_location",
+          "labels": {
+            "he": "מיקום מעבים",
+            "en": "AC condenser location"
+          },
+          "sort": 4
+        },
+        {
+          "key": "railing_parapet_height",
+          "labels": {
+            "he": "מעקה / גובה",
+            "en": "Railing / parapet height"
+          },
+          "sort": 5
+        }
+      ],
+      "children": [
+        {
+          "key": "water_heater",
+          "labels": {
+            "he": "דוד מים",
+            "en": "Water Heater"
+          },
+          "icon": "flame",
+          "is_repeatable": false,
+          "checklist_blocks": [],
+          "checklist_items": [
+            {
+              "key": "tank_fixing_leaks",
+              "labels": {
+                "he": "מיכל – קיבוע, נזילות",
+                "en": "Tank – fixing, leaks"
+              },
+              "sort": 0
+            },
+            {
+              "key": "safety_valve_drain_to_sewage",
+              "labels": {
+                "he": "שסתום ביטחון וניקוז לביוב",
+                "en": "Safety valve & drain to sewage"
+              },
+              "sort": 1
+            },
+            {
+              "key": "solar_collectors_connection_roof",
+              "labels": {
+                "he": "חיבור לקולטים (גג)",
+                "en": "Solar collectors connection (roof)"
+              },
+              "sort": 2
+            },
+            {
+              "key": "switch_timer",
+              "labels": {
+                "he": "מפסק וטיימר",
+                "en": "Switch & timer"
+              },
+              "sort": 3
+            }
+          ],
+          "children": [],
+          "suggested_entry_types": [],
+          "attachments": {
+            "wide_photo_required": false
+          }
+        }
+      ],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "sun_balcony",
+      "labels": {
+        "he": "מרפסת שמש",
+        "en": "Sun Balcony"
+      },
+      "icon": "sun",
+      "is_repeatable": false,
+      "checklist_blocks": [],
+      "checklist_items": [
+        {
+          "key": "floor_tiles_slope_to_drain",
+          "labels": {
+            "he": "ריצוף ושיפוע לניקוז",
+            "en": "Floor tiles & slope to drain"
+          },
+          "sort": 0
+        },
+        {
+          "key": "drains_open_and_flowing",
+          "labels": {
+            "he": "נקזים – פתוחים וזורמים",
+            "en": "Drains – open and flowing"
+          },
+          "sort": 1
+        },
+        {
+          "key": "waterproofing_at_threshold_walls",
+          "labels": {
+            "he": "איטום בסף ובקירות",
+            "en": "Waterproofing at threshold & walls"
+          },
+          "sort": 2
+        },
+        {
+          "key": "railing_stability_height_glass",
+          "labels": {
+            "he": "מעקה – יציבות, גובה, זכוכית",
+            "en": "Railing – stability, height, glass"
+          },
+          "sort": 3
+        },
+        {
+          "key": "external_sockets_lighting_water_point",
+          "labels": {
+            "he": "שקעים, תאורה ונקודת מים חיצוניים",
+            "en": "External sockets, lighting, water point"
+          },
+          "sort": 4
+        },
+        {
+          "key": "area_vs_plan",
+          "labels": {
+            "he": "שטח מול תשריט",
+            "en": "Area vs plan"
+          },
+          "sort": 5
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "storage_room",
+      "labels": {
+        "he": "מחסן",
+        "en": "Storage Room"
+      },
+      "icon": "warehouse",
+      "is_repeatable": false,
+      "checklist_blocks": [],
+      "checklist_items": [
+        {
+          "key": "location_number_vs_contract_plan",
+          "labels": {
+            "he": "מיקום ומספר מול חוזה/תשריט",
+            "en": "Location & number vs contract/plan"
+          },
+          "sort": 0
+        },
+        {
+          "key": "door_lock_keys",
+          "labels": {
+            "he": "דלת, מנעול ומפתחות",
+            "en": "Door, lock & keys"
+          },
+          "sort": 1
+        },
+        {
+          "key": "lighting_socket",
+          "labels": {
+            "he": "תאורה ושקע",
+            "en": "Lighting & socket"
+          },
+          "sort": 2
+        },
+        {
+          "key": "floor_walls_ventilation",
+          "labels": {
+            "he": "רצפה, קירות, אוורור",
+            "en": "Floor, walls, ventilation"
+          },
+          "sort": 3
+        },
+        {
+          "key": "signs_of_moisture",
+          "labels": {
+            "he": "סימני רטיבות",
+            "en": "Signs of moisture"
+          },
+          "sort": 4
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "parking",
+      "labels": {
+        "he": "חניה",
+        "en": "Parking"
+      },
+      "icon": "car",
+      "is_repeatable": false,
+      "checklist_blocks": [],
+      "checklist_items": [
+        {
+          "key": "location_number_vs_contract_plan",
+          "labels": {
+            "he": "מיקום ומספר מול חוזה/תשריט",
+            "en": "Location & number vs contract/plan"
+          },
+          "sort": 0
+        },
+        {
+          "key": "marking_numbering",
+          "labels": {
+            "he": "סימון / מספור",
+            "en": "Marking / numbering"
+          },
+          "sort": 1
+        },
+        {
+          "key": "dimensions_accessibility",
+          "labels": {
+            "he": "מידות / נגישות",
+            "en": "Dimensions / accessibility"
+          },
+          "sort": 2
+        },
+        {
+          "key": "remote_access_control",
+          "labels": {
+            "he": "שלט / בקרת כניסה",
+            "en": "Remote / access control"
+          },
+          "sort": 3
+        },
+        {
+          "key": "ev_charging_preparation_if_specified",
+          "labels": {
+            "he": "הכנה לעמדת טעינה (אם במפרט)",
+            "en": "EV charging preparation if specified"
+          },
+          "sort": 4
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "general_systems",
+      "labels": {
+        "he": "מערכות כלליות",
+        "en": "General Systems"
+      },
+      "icon": "settings",
+      "is_repeatable": false,
+      "checklist_blocks": [],
+      "checklist_items": [
+        {
+          "key": "water_main_shut_off_location_operation",
+          "labels": {
+            "he": "ברז ראשי – מיקום והפעלה",
+            "en": "Water main shut-off – location & operation"
+          },
+          "sort": 0
+        },
+        {
+          "key": "water_pressure_measured",
+          "labels": {
+            "he": "לחץ מים (מדידה)",
+            "en": "Water pressure (measured)"
+          },
+          "sort": 1,
+          "extra_fields": [
+            {
+              "key": "measured_value",
+              "type": "number",
+              "labels": {
+                "he": "ערך שנמדד",
+                "en": "Measured"
+              },
+              "required": false,
+              "show_in_pdf": true,
+              "unit": "bar"
+            }
+          ]
+        },
+        {
+          "key": "hot_water_reaches_all_taps",
+          "labels": {
+            "he": "מים חמים מגיעים לכל הברזים",
+            "en": "Hot water reaches all taps"
+          },
+          "sort": 2
+        },
+        {
+          "key": "gas_connection_main_valve_leak_test_certificate",
+          "labels": {
+            "he": "גז – חיבור, ברז ראשי, אישור בדיקה",
+            "en": "Gas – connection, main valve, leak test certificate"
+          },
+          "sort": 3
+        },
+        {
+          "key": "electrical_main_breaker_rcd_earthing",
+          "labels": {
+            "he": "חשמל – מפסק ראשי, פחת, הארקה",
+            "en": "Electrical – main breaker, RCD, earthing"
+          },
+          "sort": 4
+        },
+        {
+          "key": "internal_sewage_flow_test",
+          "labels": {
+            "he": "ביוב פנימי – בדיקת זרימה",
+            "en": "Internal sewage – flow test"
+          },
+          "sort": 5
+        },
+        {
+          "key": "ac_central_mini_central_preparation",
+          "labels": {
+            "he": "מיזוג – הכנה למרכזי / מיני מרכזי",
+            "en": "AC – central / mini-central preparation"
+          },
+          "sort": 6
+        },
+        {
+          "key": "smoke_detectors_if_specified",
+          "labels": {
+            "he": "גלאי עשן (אם במפרט)",
+            "en": "Smoke detectors if specified"
+          },
+          "sort": 7
+        },
+        {
+          "key": "apartment_area_measured_vs_spec",
+          "labels": {
+            "he": "שטח הדירה שנמדד מול מפרט",
+            "en": "Apartment area measured vs spec"
+          },
+          "sort": 8,
+          "extra_fields": [
+            {
+              "key": "measured_value",
+              "type": "number",
+              "labels": {
+                "he": "שטח שנמדד",
+                "en": "Measured area"
+              },
+              "required": false,
+              "show_in_pdf": true,
+              "unit": "m²"
+            }
+          ]
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    },
+    {
+      "key": "common_property",
+      "labels": {
+        "he": "רכוש משותף",
+        "en": "Common Property"
+      },
+      "icon": "building",
+      "is_repeatable": false,
+      "checklist_blocks": [],
+      "checklist_items": [
+        {
+          "key": "lobby",
+          "labels": {
+            "he": "לובי",
+            "en": "Lobby"
+          },
+          "sort": 0
+        },
+        {
+          "key": "elevator",
+          "labels": {
+            "he": "מעלית",
+            "en": "Elevator"
+          },
+          "sort": 1
+        },
+        {
+          "key": "mailboxes",
+          "labels": {
+            "he": "תיבות דואר",
+            "en": "Mailboxes"
+          },
+          "sort": 2
+        },
+        {
+          "key": "garbage_room",
+          "labels": {
+            "he": "חדר אשפה",
+            "en": "Garbage room"
+          },
+          "sort": 3
+        },
+        {
+          "key": "stairwell",
+          "labels": {
+            "he": "חדר מדרגות",
+            "en": "Stairwell"
+          },
+          "sort": 4
+        },
+        {
+          "key": "fire_safety_equipment",
+          "labels": {
+            "he": "ציוד כיבוי אש",
+            "en": "Fire safety equipment"
+          },
+          "sort": 5
+        },
+        {
+          "key": "landscaping_access",
+          "labels": {
+            "he": "פיתוח וגישה",
+            "en": "Landscaping & access"
+          },
+          "sort": 6
+        }
+      ],
+      "children": [],
+      "suggested_entry_types": [],
+      "attachments": {
+        "wide_photo_required": false
+      }
+    }
+  ],
+  "checklist_blocks": [
+    {
+      "key": "floor",
+      "labels": {
+        "he": "ריצוף",
+        "en": "Floor"
+      },
+      "items": [
+        {
+          "key": "tiles_cracks_chips",
+          "labels": {
+            "he": "ריצוף – סדקים/שברים",
+            "en": "Tiles – cracks/chips"
+          },
+          "sort": 0
+        },
+        {
+          "key": "tiles_level_hollow_sound",
+          "labels": {
+            "he": "ריצוף – מישוריות וחלולות (הקשה)",
+            "en": "Tiles – level & hollow sound"
+          },
+          "sort": 1
+        },
+        {
+          "key": "grout_complete_uniform",
+          "labels": {
+            "he": "רובה – מלאה ואחידה",
+            "en": "Grout – complete & uniform"
+          },
+          "sort": 2
+        },
+        {
+          "key": "skirting_fixed_aligned_sealed",
+          "labels": {
+            "he": "פאנלים – מקובעים, ישרים, אטומים",
+            "en": "Skirting – fixed, aligned, sealed"
+          },
+          "sort": 3
+        },
+        {
+          "key": "tile_shade_consistency",
+          "labels": {
+            "he": "גוון אריחים אחיד",
+            "en": "Tile shade consistency"
+          },
+          "sort": 4
+        },
+        {
+          "key": "expansion_joints_at_perimeter",
+          "labels": {
+            "he": "מישקי התפשטות בהיקף",
+            "en": "Expansion joints at perimeter"
+          },
+          "sort": 5
+        }
+      ]
+    },
+    {
+      "key": "walls_ceiling",
+      "labels": {
+        "he": "קירות ותקרה",
+        "en": "Walls & Ceiling"
+      },
+      "items": [
+        {
+          "key": "plaster_cracks",
+          "labels": {
+            "he": "טיח – סדקים",
+            "en": "Plaster – cracks"
+          },
+          "sort": 0
+        },
+        {
+          "key": "plaster_flatness_corners",
+          "labels": {
+            "he": "טיח – מישוריות ופינות",
+            "en": "Plaster – flatness & corners"
+          },
+          "sort": 1
+        },
+        {
+          "key": "paint_coverage_stains_drips",
+          "labels": {
+            "he": "צבע – כיסוי, כתמים, נזילות",
+            "en": "Paint – coverage, stains, drips"
+          },
+          "sort": 2
+        },
+        {
+          "key": "signs_of_moisture_efflorescence",
+          "labels": {
+            "he": "סימני רטיבות / המלחה",
+            "en": "Signs of moisture / efflorescence"
+          },
+          "sort": 3
+        },
+        {
+          "key": "ceiling_cracks_finish",
+          "labels": {
+            "he": "תקרה – סדקים וגימור",
+            "en": "Ceiling – cracks & finish"
+          },
+          "sort": 4
+        },
+        {
+          "key": "gypsum_boards_bulkheads",
+          "labels": {
+            "he": "גבס / הנמכות",
+            "en": "Gypsum boards / bulkheads"
+          },
+          "sort": 5
+        }
+      ]
+    },
+    {
+      "key": "doors",
+      "labels": {
+        "he": "דלתות",
+        "en": "Doors"
+      },
+      "items": [
+        {
+          "key": "leaf_frame_damage_alignment",
+          "labels": {
+            "he": "כנף ומשקוף – נזק, יישור",
+            "en": "Leaf & frame – damage, alignment"
+          },
+          "sort": 0
+        },
+        {
+          "key": "opening_closing_without_friction",
+          "labels": {
+            "he": "פתיחה וסגירה ללא חיכוך",
+            "en": "Opening/closing without friction"
+          },
+          "sort": 1
+        },
+        {
+          "key": "hinges_handle_lock_key",
+          "labels": {
+            "he": "צירים, ידית, מנעול ומפתח",
+            "en": "Hinges, handle, lock & key"
+          },
+          "sort": 2
+        },
+        {
+          "key": "door_stopper",
+          "labels": {
+            "he": "מעצור דלת",
+            "en": "Door stopper"
+          },
+          "sort": 3
+        },
+        {
+          "key": "gap_at_floor",
+          "labels": {
+            "he": "מרווח תחתון",
+            "en": "Gap at floor"
+          },
+          "sort": 4
+        }
+      ]
+    },
+    {
+      "key": "windows",
+      "labels": {
+        "he": "חלונות ואלומיניום",
+        "en": "Windows & Aluminium"
+      },
+      "items": [
+        {
+          "key": "frames_scratches_dents",
+          "labels": {
+            "he": "פרופילים – שריטות/מכות",
+            "en": "Frames – scratches/dents"
+          },
+          "sort": 0
+        },
+        {
+          "key": "glass_cracks_scratches_standard_marking",
+          "labels": {
+            "he": "זכוכית – סדקים/שריטות, סימון תקן",
+            "en": "Glass – cracks/scratches, standard marking"
+          },
+          "sort": 1
+        },
+        {
+          "key": "sliding_opening_smooth",
+          "labels": {
+            "he": "הזזה/פתיחה חלקה",
+            "en": "Sliding/opening smooth"
+          },
+          "sort": 2
+        },
+        {
+          "key": "locking_mechanism",
+          "labels": {
+            "he": "מנגנון נעילה",
+            "en": "Locking mechanism"
+          },
+          "sort": 3
+        },
+        {
+          "key": "seals_silicone",
+          "labels": {
+            "he": "אטמים וסיליקון",
+            "en": "Seals & silicone"
+          },
+          "sort": 4
+        },
+        {
+          "key": "shutters_manual_electric_operation",
+          "labels": {
+            "he": "תריסים – הפעלה ידנית/חשמלית",
+            "en": "Shutters – manual/electric operation"
+          },
+          "sort": 5
+        },
+        {
+          "key": "mosquito_nets_if_specified",
+          "labels": {
+            "he": "רשתות (אם במפרט)",
+            "en": "Mosquito nets if specified"
+          },
+          "sort": 6
+        },
+        {
+          "key": "drainage_holes_in_track",
+          "labels": {
+            "he": "חורי ניקוז במסילה",
+            "en": "Drainage holes in track"
+          },
+          "sort": 7
+        }
+      ]
+    },
+    {
+      "key": "electrical",
+      "labels": {
+        "he": "חשמל",
+        "en": "Electrical"
+      },
+      "items": [
+        {
+          "key": "sockets_quantity_vs_spec",
+          "labels": {
+            "he": "נקודות חשמל – כמות מול מפרט",
+            "en": "Sockets – quantity vs spec"
+          },
+          "sort": 0
+        },
+        {
+          "key": "sockets_switches_fixed_covers",
+          "labels": {
+            "he": "שקעים ומתגים – מקובעים, מכסים",
+            "en": "Sockets & switches – fixed, covers"
+          },
+          "sort": 1
+        },
+        {
+          "key": "power_at_sockets_tester",
+          "labels": {
+            "he": "מתח בשקעים (בודק)",
+            "en": "Power at sockets (tester)"
+          },
+          "sort": 2
+        },
+        {
+          "key": "light_points",
+          "labels": {
+            "he": "נקודות מאור",
+            "en": "Light points"
+          },
+          "sort": 3
+        },
+        {
+          "key": "telephone_tv_data_points",
+          "labels": {
+            "he": "נקודות תקשורת",
+            "en": "Telephone/TV/data points"
+          },
+          "sort": 4
+        },
+        {
+          "key": "intercom",
+          "labels": {
+            "he": "אינטרקום",
+            "en": "Intercom"
+          },
+          "sort": 5
+        }
+      ]
+    }
+  ],
+  "unit_layouts": [
+    {
+      "key": "4_rooms",
+      "labels": {
+        "he": "דירת 4 חדרים — סטנדרט",
+        "en": "4 rooms – standard"
+      },
+      "areas": [
+        "entrance_hallway",
+        "living_room",
+        "dining_area",
+        "kitchen",
+        "hallway_corridor",
+        "master_bedroom",
+        {
+          "key": "bathroom_shower",
+          "name_he": "רחצת הורים"
+        },
+        {
+          "key": "bedroom",
+          "name_he": "חדר שינה 2"
+        },
+        "mamad_safe_room",
+        {
+          "key": "bathroom_shower",
+          "name_he": "רחצה כללית"
+        },
+        "guest_toilet",
+        "laundry_service_balcony",
+        "sun_balcony",
+        "storage_room",
+        "parking",
+        "general_systems"
+      ]
+    },
+    {
+      "key": "5_rooms",
+      "labels": {
+        "he": "דירת 5 חדרים",
+        "en": "5 rooms"
+      },
+      "extends": "4_rooms",
+      "add": [
+        {
+          "key": "bedroom",
+          "name_he": "חדר שינה 3"
+        }
+      ]
+    },
+    {
+      "key": "3_rooms",
+      "labels": {
+        "he": "דירת 3 חדרים",
+        "en": "3 rooms"
+      },
+      "areas": [
+        "entrance_hallway",
+        "living_room",
+        "kitchen",
+        "master_bedroom",
+        "mamad_safe_room",
+        "bathroom_shower",
+        "laundry_service_balcony",
+        "sun_balcony",
+        "parking",
+        "general_systems"
+      ]
+    }
+  ],
+  "pdf_sections": [
+    {
+      "key": "cover",
+      "on": true
+    },
+    {
+      "key": "contents_legend",
+      "on": true
+    },
+    {
+      "key": "protocol_fields",
+      "on": true,
+      "title_en": "Project & Unit Details"
+    },
+    {
+      "key": "parties",
+      "on": true,
+      "title_en": "Parties & Attendees"
+    },
+    {
+      "key": "entry_summary",
+      "on": true,
+      "entry_types": [
+        "defect",
+        "missing",
+        "to_complete"
+      ],
+      "title_en": "Summary of Findings"
+    },
+    {
+      "key": "areas",
+      "on": true,
+      "title_en": "Room-by-Room Findings",
+      "item_display": "compact_table",
+      "entry_display": "cards"
+    },
+    {
+      "key": "entry_section",
+      "entry_type": "request",
+      "on": true
+    },
+    {
+      "key": "entry_section",
+      "entry_type": "upgrade_check",
+      "on": true
+    },
+    {
+      "key": "entry_section",
+      "entry_type": "meter_reading",
+      "on": true
+    },
+    {
+      "key": "entry_section",
+      "entry_type": "key_item",
+      "on": true
+    },
+    {
+      "key": "entry_section",
+      "entry_type": "document_delivered",
+      "on": true
+    },
+    {
+      "key": "not_inspected",
+      "on": true
+    },
+    {
+      "key": "legal_block",
+      "legal_text": "warranty_note_contractor",
+      "with_table": "warranty_categories",
+      "on": true
+    },
+    {
+      "key": "notes_reservations",
+      "on": true
+    },
+    {
+      "key": "signatures",
+      "on": true
+    },
+    {
+      "key": "reinspection_appendix",
+      "on": true
+    },
+    {
+      "key": "photo_appendix",
+      "on": false
+    },
+    {
+      "key": "merged_documents",
+      "on": false
+    }
+  ],
+  "settings": {
+    "comment_window_days": 0,
+    "reminders": [
+      {
+        "key": "visible_defects_1y",
+        "days_before": 30,
+        "anchor": "handover_datetime+365d",
+        "labels": {
+          "he": "תזכורת: שנה ממועד המסירה — הודעה על ליקויים גלויים"
+        }
+      }
+    ]
+  }
+}

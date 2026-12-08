@@ -65,12 +65,29 @@ const sbAdapter = {
     }
     return out;
   },
-  async put(c: string, r: Rec) {
-    const { id, created_at, ...data } = r;
-    void created_at;
-    const { error } = await supabase!.from('gd_records').upsert({ id, workspace_id: workspaceId, collection: c, data });
-    if (error) throw error;
-    pushSoon(c);
+  // Writes to one record go out one at a time, and a burst collapses to its latest state: a protocol is one
+  // large record that changes on every tap, and two upserts racing could leave the older one saved.
+  put(c: string, r: Rec): Promise<void> {
+    localWrite.set(r.id, Date.now());
+    const q = queue.get(r.id);
+    if (q) { q.next = r; return q.done; }
+    const entry: { next: Rec | null; done: Promise<void> } = { next: null, done: Promise.resolve() };
+    entry.done = (async () => {
+      let cur: Rec | null = r;
+      try {
+        while (cur) {
+          const { id, created_at, ...data } = cur;
+          void created_at;
+          const { error } = await supabase!.from('gd_records').upsert({ id, workspace_id: workspaceId, collection: c, data });
+          if (error) throw error;
+          localWrite.set(id, Date.now());
+          cur = entry.next; entry.next = null;
+        }
+      } finally { queue.delete(r.id); }
+      pushSoon(c);
+    })();
+    queue.set(r.id, entry);
+    return entry.done;
   },
   async del(c: string, id: string) {
     const { error } = await supabase!.from('gd_records').delete().eq('id', id);
@@ -80,6 +97,9 @@ const sbAdapter = {
 };
 
 const adapter = DEMO ? demoAdapter : sbAdapter;
+const queue = new Map<string, { next: Rec | null; done: Promise<void> }>();
+/** When this device last wrote a record: its own echoes from Realtime (possibly of an older state) are ignored for a moment. */
+const localWrite = new Map<string, number>();
 
 /* ---------- public API ---------- */
 export async function initStore() {
@@ -112,6 +132,7 @@ function startLiveSync() {
         return;
       }
       const row = p.new as any;
+      if (queue.has(row.id) || Date.now() - (localWrite.get(row.id) ?? 0) < 4000) return;
       const cur = db[row.collection] ?? [];
       const rec = strip(row);
       const i = cur.findIndex((r) => r.id === rec.id);
@@ -213,19 +234,41 @@ export async function uploadPhoto(file: File, propertyId: string): Promise<{ url
   const { data } = await supabase!.storage.from('gd-property-photos').createSignedUrl(path, 60 * 60 * 24 * 7);
   return { url: data?.signedUrl ?? '', path };
 }
+/** Any file (photo or document) of a property, under <workspace>/<property>/<folder>/. Photos are downscaled first. */
+export async function uploadPropertyFile(file: File, propertyId: string, folder: string, max = 1600): Promise<{ url?: string; path?: string; mime: string }> {
+  const isImg = file.type.startsWith('image/') && !/svg/.test(file.type);
+  if (DEMO) return { url: isImg ? await downscale(file, Math.min(max, 1200)) : await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result as string); fr.readAsDataURL(file); }), mime: isImg ? 'image/jpeg' : file.type };
+  const ext = isImg ? 'jpg' : (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${workspaceId}/${propertyId}/${folder}/${uid()}.${ext}`;
+  const blob = isImg ? await downscaleBlob(file, max, 0.78) : file;
+  const mime = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
+  const { error } = await supabase!.storage.from('gd-property-photos').upload(path, blob, { contentType: mime });
+  if (error) throw error;
+  return { path, mime };
+}
+const fileUrls = new Map<string, { at: number; url: Promise<string> }>();
+/** A short-lived link to a stored file, cached for 45 minutes. */
+export function propertyFileUrl(path: string): Promise<string> {
+  if (DEMO || !path) return Promise.resolve('');
+  const hit = fileUrls.get(path);
+  if (hit && Date.now() - hit.at < 45 * 60_000) return hit.url;
+  const url = supabase!.storage.from('gd-property-photos').createSignedUrl(path, 60 * 60).then(({ data }) => data?.signedUrl ?? '').catch(() => { fileUrls.delete(path); return ''; });
+  fileUrls.set(path, { at: Date.now(), url });
+  return url;
+}
 export async function signedPhotoUrl(path: string) {
   if (DEMO || !path) return '';
   const { data } = await supabase!.storage.from('gd-property-photos').createSignedUrl(path, 60 * 60);
   return data?.signedUrl ?? '';
 }
 
-async function downscaleBlob(file: File, max: number): Promise<Blob> {
+async function downscaleBlob(file: File, max: number, quality = 0.82): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cv = document.createElement('canvas');
   cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
   cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  return new Promise((res) => cv.toBlob((b) => res(b!), 'image/jpeg', 0.82));
+  return new Promise((res) => cv.toBlob((b) => res(b!), 'image/jpeg', quality));
 }
 async function downscale(file: File, max: number): Promise<string> {
   const b = await downscaleBlob(file, max);

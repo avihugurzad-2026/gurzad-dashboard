@@ -1,0 +1,29 @@
+{
+  "_note_he": "נוסחי ברירת מחדל לטקסטים משפטיים ב־PDF. התוכן באנגלית (שפת ה־PDF) + תרגום עברי לתצוגה. לבדיקת עו\"ד לפני שימוש.",
+  "legal_texts": {
+    "buyer_reservation": {
+      "en": "The Buyer's signature confirms receipt of possession and keys only. It does not confirm that the apartment conforms to the contract or specification and does not constitute a waiver of any claim. The defects listed are not exhaustive and do not waive any non-conformity discovered later or not reasonably discoverable at this time. Items listed under 'Items Not Inspected' were not inspected on this date.",
+      "he": "חתימת הרוכש מאשרת קבלת חזקה ומפתחות בלבד. אין בה אישור שהדירה תואמת את החוזה או המפרט ואין בה ויתור על טענה כלשהי. רשימת הליקויים אינה סופית ואין בה ויתור על אי־התאמה שתתגלה בהמשך או שלא ניתן היה לגלותה כעת. פריטים שברשימת 'לא נבדק' לא נבדקו במועד זה."
+    },
+    "warranty_note_contractor": {
+      "en": "Periods shown are for information only, based on the Sale (Apartments) Law, 5733-1973 and its Schedule as summarised by legal sources; a 3-year warranty period follows the inspection period. Visible non-conformities should be notified within one year of handover; hidden or fundamental non-conformities within a reasonable time after discovery. Verify against the current statutory text. This document is not legal advice.",
+      "he": "התקופות לידיעה בלבד, לפי חוק המכר (דירות) והתוספת שלו כפי שסוכמו במקורות משפטיים; אחרי תקופת הבדק — 3 שנות אחריות. ליקוי גלוי — הודעה תוך שנה מהמסירה; נסתר או יסודי — תוך זמן סביר מגילויו. לאמת מול הנוסח העדכני. לא ייעוץ משפטי."
+    },
+    "tenant_declaration": {
+      "en": "The parties confirm that this report fairly records the condition, cleanliness and contents of the property at the start of the tenancy, subject to the notes above. The Tenant may submit additional comments within {{settings.comment_window_days}} days; such comments will be attached as a dated addendum. The Landlord confirms that the Tenant Guidelines were delivered no later than the handover date.",
+      "he": "הצדדים מאשרים שהדוח משקף נאמנה את מצב הנכס, ניקיונו ותכולתו בתחילת השכירות, בכפוף להערות. השוכר רשאי להוסיף הערות בתוך {{settings.comment_window_days}} ימים, שיצורפו כנספח מתוארך. המשכיר מאשר שההנחיות לשוכר נמסרו לא יאוחר ממועד המסירה."
+    },
+    "tenant_legal_note": {
+      "en": "Prepared for documentation purposes. References to the Tenancy and Borrowing Law, 5731-1971 (as amended 2017) are informational only. Not legal advice.",
+      "he": "הוכן לצורכי תיעוד. ההפניות לחוק השכירות והשאילה הן לידיעה בלבד. לא ייעוץ משפטי."
+    },
+    "guidelines_ack": {
+      "en": "I/We, the undersigned Tenant(s), confirm that I/we have received, read and understood these Tenant Guidelines (version {{guidelines.version}}) on {{date}}.",
+      "he": "אני/אנו השוכר/ים מאשר/ים שקיבלתי/נו, קראתי/נו והבנתי/נו את ההנחיות לשוכר (גרסה {{guidelines.version}}) בתאריך {{date}}."
+    },
+    "privacy_notice": {
+      "he": "המידע שתמסור (שם, טלפון, חתימה ותמונות) נשמר לצורך תיעוד המסירה בלבד, אצל {{org.name}}, ומועבר רק לצדדי הפרוטוקול. באפשרותך לעיין במידע ולבקש לתקנו.",
+      "en": "Your details (name, phone, signature and photos) are stored solely to document this handover by {{org.name}} and shared only with the parties to this protocol. You may access and request correction of your data."
+    }
+  }
+}

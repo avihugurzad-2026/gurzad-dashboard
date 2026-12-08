@@ -1,0 +1,261 @@
+{
+  "key": "tenant_guidelines",
+  "version": "1.0",
+  "legal_basis_he": "סעיף 25ז(ג) לחוק השכירות והשאילה — המשכיר ייתן לשוכר הוראות תחזוקה ושימוש לא יאוחר ממועד המסירה (ככל שנדרשות). לא ייעוץ משפטי.",
+  "title": {
+    "en": "TENANT GUIDELINES — Use and Care of the Leased Property",
+    "he": "הנחיות לשוכר — שימוש ותחזוקה של המושכר"
+  },
+  "subtitle_template": {
+    "en": "Property: {{property.address}} · Lease start: {{lease.start_date}} · Version {{guidelines.version}}"
+  },
+  "variables_he": "משתנים בתבנית {{...}} ממולאים משדות הפרוטוקול/הנכס/הצדדים. משתנה ללא ערך מסומן בעורך בצהוב ולא יודפס כ־{{...}} ב־PDF.",
+  "sections": [
+    {
+      "key": "purpose",
+      "sort": 1,
+      "title": {
+        "en": "Purpose",
+        "he": "מטרה"
+      },
+      "body_md": {
+        "en": "These guidelines are provided by the Landlord together with the Check-in Report. They explain how to use and maintain the apartment, its systems and the items in it, and who to contact. They supplement — and do not replace — the Lease Agreement. If there is a conflict, the Lease Agreement prevails."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "emergency_key_contacts",
+      "sort": 2,
+      "title": {
+        "en": "Emergency & Key Contacts",
+        "he": "אנשי קשר וחירום"
+      },
+      "body_md": {
+        "en": "- Emergency services: Police 100 · Magen David Adom 101 · Fire & Rescue 102 · Home Front Command 104 · Municipal hotline 106.\n- Landlord / Property manager: {{landlord.name}}, {{landlord.phone}}, {{landlord.email}}.\n- Repairs contact (if different): {{repairs.name}}, {{repairs.phone}}.\n- Building committee / management company: {{building.committee_contact}}.\n- Gas supplier: {{gas.supplier}} {{gas.phone}} · Electric company: {{electric.phone}} · Water corporation: {{water.phone}}.\n- In case of a gas smell: do not operate switches or open flames, close the main gas valve ({{location.gas_valve}}), ventilate, leave the apartment and call the gas supplier's emergency line."
+      },
+      "editable": true,
+      "visible": true,
+      "notes_he": "מספרי החירום בישראל קבועים; שאר הפרטים מתמלאים ממשתנים."
+    },
+    {
+      "key": "locations_of_main_shut_offs",
+      "sort": 3,
+      "title": {
+        "en": "Locations of Main Shut-offs",
+        "he": "מיקום ברזים ומפסקים ראשיים"
+      },
+      "body_md": {
+        "en": "- Main water valve: {{location.water_main}}. Electrical panel & main switch: {{location.electrical_panel}}. Main gas valve: {{location.gas_valve}}.\n- Please test the residual current device (RCD) \"TEST\" button once a month. If it trips repeatedly, do not reset repeatedly — contact the Landlord."
+      },
+      "editable": true,
+      "visible": true,
+      "suggest_photos_he": "מומלץ לצרף תמונות: מיקום ברז ראשי, לוח חשמל, מפסק הדוד"
+    },
+    {
+      "key": "water_heater_electric_boiler_solar_water_heater",
+      "sort": 4,
+      "title": {
+        "en": "Water Heater (Electric Boiler / Solar Water Heater)",
+        "he": "דוד מים (שמש / חשמלי)"
+      },
+      "body_md": {
+        "en": "- Type: {{property.water_heater_type}}; capacity {{property.water_heater_capacity}} L; switch location: {{location.boiler_switch}}; timer: {{yes/no}}.\n- Electric heating: use the timer or switch on as needed (typically 30–90 minutes, depending on season and tank size). Do not leave the electric element on continuously.\n- Solar heater: in sunny months usually no electric backup is needed. Do not climb onto the roof or tamper with the collectors.\n- Report immediately: water leaking from the tank or safety valve, no hot water, or a burning smell from the switch."
+      },
+      "editable": true,
+      "visible": true,
+      "visible_if": {
+        "property.water_heater_type": [
+          "solar",
+          "electric",
+          "gas"
+        ]
+      },
+      "suggest_photos_he": "מומלץ לצרף תמונות: מיקום ברז ראשי, לוח חשמל, מפסק הדוד"
+    },
+    {
+      "key": "air_conditioning",
+      "sort": 5,
+      "title": {
+        "en": "Air Conditioning",
+        "he": "מיזוג אוויר"
+      },
+      "body_md": {
+        "en": "- Units: {{ac.units_list}}. Remotes are listed in the Keys & Remotes section.\n- Clean the indoor unit's washable filters about once a month during heavy use (rinse with water, dry, refit). Do not open the unit or handle refrigerant.\n- Keep windows closed while operating. Recommended setting: 24–26°C cooling / 20–22°C heating.\n- Report: water dripping indoors, unusual noise, or no cooling/heating. Periodic professional servicing: {{ac.service_responsibility}}."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "kitchen_appliances",
+      "sort": 6,
+      "title": {
+        "en": "Kitchen & Appliances",
+        "he": "מטבח ומכשירי חשמל"
+      },
+      "body_md": {
+        "en": "- Operate appliances according to their manuals (copies provided where available: {{appliances.manuals}}).\n- Hob/oven: never leave cooking unattended. Clean the extractor hood grease filter monthly.\n- Refrigerator: do not use sharp tools to defrost; keep door seals clean.\n- Dishwasher/washing machine: use suitable detergents only; clean filters regularly; do not leave running when nobody is home; close the water tap of the washing machine when away for long periods.\n- Do not pour oil, fat or food waste into the sink."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "safe_room_mamad",
+      "sort": 7,
+      "title": {
+        "en": "Safe Room (Mamad)",
+        "he": "ממ\"ד"
+      },
+      "body_md": {
+        "en": "- Keep the blast door and steel window free to close and lock at all times — do not block them with furniture or store items in their tracks.\n- Do not drill into, paint over or remove the door/window seals, ventilation covers or filtration unit.\n- Familiarise yourself with Home Front Command instructions (www.oref.org.il). The ventilation openings must remain operable."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "balconies_drainage_waterproofing_care",
+      "sort": 8,
+      "title": {
+        "en": "Balconies, Drainage & Waterproofing Care",
+        "he": "מרפסות, ניקוז ואיטום"
+      },
+      "body_md": {
+        "en": "- Keep balcony and service-balcony floor drains clear of leaves and debris; check before the rainy season (October–November) and after storms.\n- Do not wash balconies with large amounts of water if the drain is blocked; do not drill into balcony floors or waterproofed walls.\n- Bathrooms: ventilate after showering (open the window or operate the fan) to prevent mould; keep shower silicone joints clean and report failed/blackened silicone or loose tiles promptly.\n- Report any sign of leakage, damp patches or peeling paint immediately — early reporting prevents larger damage.\n- Do not place heavy planters directly on waterproofed surfaces without protection; do not water plants so that water overflows to neighbours."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "toilets_sewage_plumbing",
+      "sort": 9,
+      "title": {
+        "en": "Toilets, Sewage & Plumbing",
+        "he": "אסלות, ביוב ואינסטלציה"
+      },
+      "body_md": {
+        "en": "- Flush only toilet paper. Do not flush wet wipes, sanitary products, cotton pads or cat litter (blockages caused by misuse are the Tenant's responsibility).\n- Know where the shut-off valves under sinks and toilets are; close them in case of a leak and notify the Landlord."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "electricity_fire_safety",
+      "sort": 10,
+      "title": {
+        "en": "Electricity & Fire Safety",
+        "he": "חשמל ובטיחות אש"
+      },
+      "body_md": {
+        "en": "- Do not overload sockets with multi-plug adaptors; do not use damaged cables.\n- Smoke detectors: test monthly; replace batteries as needed (Tenant). Do not disconnect detectors.\n- Keep the electrical panel accessible. Do not perform electrical work — any electrical work must be done by a licensed electrician with the Landlord's approval."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "pests",
+      "sort": 11,
+      "title": {
+        "en": "Pests",
+        "he": "מזיקים"
+      },
+      "body_md": {
+        "en": "- Keep the apartment clean, store food in closed containers, and take out garbage regularly.\n- Report signs of pests promptly. Responsibility for pest control: {{pest.responsibility}} (e.g., Landlord at move-in and for structural infestations such as termites; Tenant for infestations resulting from use, unless agreed otherwise)."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "garbage_recycling",
+      "sort": 12,
+      "title": {
+        "en": "Garbage & Recycling",
+        "he": "אשפה ומחזור"
+      },
+      "body_md": {
+        "en": "- Garbage room/bins location: {{building.garbage_location}}. Use the municipal recycling bins (packaging, paper, bottles, organic where available).\n- Do not leave garbage bags in the stairwell or on balconies."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "building_rules_neighbours",
+      "sort": 13,
+      "title": {
+        "en": "Building Rules & Neighbours",
+        "he": "כללי הבניין ושכנים"
+      },
+      "body_md": {
+        "en": "- Observe the building's house rules (Takanon) and the quiet hours set by municipal by-laws and the building committee ({{building.quiet_hours}}).\n- Use of common areas (lobby, elevator, parking, storage) according to building rules; do not store items in the stairwell.\n- Moving in/out with the elevator — coordinate with the building committee in advance if required.\n- Building committee fees (Va'ad Bayit) are paid by: {{lease.vaad_payer}}."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "what_the_tenant_may_and_may_not_do",
+      "sort": 14,
+      "title": {
+        "en": "What the Tenant May and May Not Do",
+        "he": "מה מותר ומה אסור לשוכר"
+      },
+      "body_md": {
+        "en": "May: hang pictures using small nails/adhesive hooks in plaster walls ({{policy.picture_hanging}}); minor routine maintenance (light bulbs, filters, batteries); keep pets only if permitted in the Lease ({{policy.pets}}).\nMay not (without the Landlord's prior written consent): make any change to the property — painting, drilling into tiles, installing shelves, fixtures or appliances, replacing locks, installing satellite dishes/solar systems, structural or plumbing/electrical changes; sublet or transfer the lease; smoke indoors ({{policy.smoking}}); use the property for non-residential purposes. Approved changes are recorded per room in the Check-in Report (\"Approved Changes\")."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "maintenance_responsibilities",
+      "sort": 15,
+      "title": {
+        "en": "Maintenance Responsibilities",
+        "he": "אחריות לתחזוקה"
+      },
+      "body_md": {
+        "en": "- Tenant: damage caused by unreasonable use; minor-value repairs and routine upkeep (bulbs, batteries, filter cleaning, unblocking drains caused by use); keeping the property clean; reporting defects promptly.\n- Landlord: repairing defects that are not of minor value and were not caused by unreasonable use — within a reasonable time and no later than 30 days from the Tenant's request; urgent defects that prevent reasonable living in the apartment — no later than 3 days (as set out in the Israeli Tenancy and Borrowing Law, section 25H; the Lease may set shorter periods).\n- How to report: in writing via {{repairs.channel}} with a description and photos. The Tenant shall allow access for inspection and repairs at reasonable times with reasonable prior notice."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "utilities_accounts",
+      "sort": 16,
+      "title": {
+        "en": "Utilities & Accounts",
+        "he": "חשבונות ותשלומים שוטפים"
+      },
+      "body_md": {
+        "en": "- The Tenant is responsible for municipal tax (Arnona), electricity, water, gas and building committee fees for the lease period, unless agreed otherwise. Transfer accounts to the Tenant's name within {{utilities.transfer_days}} days. Meter readings at check-in are recorded in the Check-in Report."
+      },
+      "editable": true,
+      "visible": true
+    },
+    {
+      "key": "leaving_the_property_absence",
+      "sort": 17,
+      "title": {
+        "en": "Leaving the Property / Absence",
+        "he": "היעדרות וסיום שכירות"
+      },
+      "body_md": {
+        "en": "- When away for more than {{policy.absence_days}} days: close the main water valve (if safe), switch off the water heater and non-essential appliances, and notify the Landlord of an emergency contact.\n- At the end of the tenancy: return the property clean, vacate all personal belongings, return all keys/remotes listed in the Check-in Report, and allow a check-out inspection. Approved changes will be treated as recorded in the \"Approved Changes\" section."
+      },
+      "editable": true,
+      "visible": true
+    }
+  ],
+  "acknowledgment": {
+    "text_ref": "legal_texts.guidelines_ack",
+    "requires_scroll_to_end": true,
+    "signature_roles": [
+      "tenant"
+    ]
+  },
+  "attachments": {
+    "enabled": true,
+    "per_section_photos": true,
+    "pdf_grid": {
+      "columns": 3,
+      "size": "S"
+    }
+  }
+}
