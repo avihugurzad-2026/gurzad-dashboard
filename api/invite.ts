@@ -1,4 +1,5 @@
-import { handler, HttpError, requireMember, sbAdmin, env } from './_lib/server.js';
+import { handler, HttpError, sbAdmin, env } from './_lib/server.js';
+import { requireElevated } from './_lib/mfa.js';
 import { inviteMail, sendMail } from './_lib/mail.js';
 
 const ALLOWED_AREAS = ['home', 'business', 'invest', 'chat', 'meta_campaigns', 'status'] as const;
@@ -13,7 +14,7 @@ const MAIN_AREAS = ['home', 'business', 'invest'] as const;
 // The invitee signs in with an email OTP; /api/auth/verify-otp turns the invite into a membership.
 export default handler(async (req, res) => {
   if (req.method !== 'POST' && req.method !== 'PATCH' && req.method !== 'DELETE') throw new HttpError(405, 'Method not allowed');
-  const me = await requireMember(req);
+  const me = await requireElevated(req); // changing who sees what needs a fresh second verification
   if (me.role !== 'owner') throw new HttpError(403, 'רק בעלים יכול לנהל הרשאות');
   const sb = sbAdmin();
 

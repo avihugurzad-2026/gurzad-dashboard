@@ -20,9 +20,9 @@ export async function runVercel(fn: VercelFn, request: Request, opts: { parseBod
   const url = new URL(request.url);
   const headers: Record<string, string> = {};
   request.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-  headers['x-forwarded-host'] ||= url.host;
-  headers['x-forwarded-proto'] ||= url.protocol.replace(':', '');
-  headers['x-forwarded-for'] ||= request.headers.get('cf-connecting-ip') || '';
+  headers['x-forwarded-host'] = url.host; // never trust a client-sent value: links, OAuth and passkeys are built from it
+  headers['x-forwarded-proto'] = url.protocol.replace(':', '');
+  headers['x-forwarded-for'] = request.headers.get('cf-connecting-ip') || headers['x-forwarded-for'] || '';
   const country = (request as any).cf?.country;
   if (country && !headers['x-vercel-ip-country']) headers['x-vercel-ip-country'] = String(country);
 

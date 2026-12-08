@@ -1,4 +1,5 @@
 import { handler, HttpError, isCron, requireMember } from './_lib/server.js';
+import { requireElevated } from './_lib/mfa.js';
 import { connect, disconnect, list, listAll, sync, syncAll } from './_lib/integrations/index.js';
 import { PROVIDERS } from '../shared/integrations.js';
 
@@ -18,8 +19,8 @@ export default handler(async (req, res) => {
     const business = String(b.business || ''), provider = String(b.provider || '');
     if (!business || !provider) throw new HttpError(400, 'חסר עסק או ספק');
     if (b.action === 'sync') { if (m.role === 'viewer') throw new HttpError(403, 'אין הרשאה'); await sync(m.workspaceId, business, provider); }
-    else if (b.action === 'connect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מחבר מערכות'); const r = await connect(m.workspaceId, m.user.id, business, provider, b.fields ?? {}); res.json({ ...r, connections: await list(m.workspaceId, business, false) }); return; }
-    else if (b.action === 'disconnect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מנתק מערכות'); await disconnect(m.workspaceId, business, provider); }
+    else if (b.action === 'connect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מחבר מערכות'); await requireElevated(req); const r = await connect(m.workspaceId, m.user.id, business, provider, b.fields ?? {}); res.json({ ...r, connections: await list(m.workspaceId, business, false) }); return; }
+    else if (b.action === 'disconnect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מנתק מערכות'); await requireElevated(req); await disconnect(m.workspaceId, business, provider); }
     else throw new HttpError(400, 'פעולה לא מוכרת');
     res.json({ connections: await list(m.workspaceId, business, false) });
     return;

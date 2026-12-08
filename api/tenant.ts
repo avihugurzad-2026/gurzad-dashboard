@@ -1,4 +1,5 @@
 import { handler, HttpError, requireMember, sbAdmin } from './_lib/server.js';
+import { requireElevated } from './_lib/mfa.js';
 import { scanIdDocs, scanLease } from './_lib/gemini.js';
 
 // Tenant documents (owner only).
@@ -9,10 +10,14 @@ const BUCKET = 'gd-tenant-docs';
 
 export default handler(async (req, res) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
-  const me = await requireMember(req);
-  if (me.role !== 'owner') throw new HttpError(403, 'רק לבעלים');
   const b = req.body ?? {};
-  if (b.action === 'scan-lease') return void res.json({ fields: await readLease(me.workspaceId, String(b.lease_id ?? '')) });
+  if (b.action === 'scan-lease') { // the signed lease (not ID data): a signed-in owner is enough
+    const m = await requireMember(req);
+    if (m.role !== 'owner') throw new HttpError(403, 'רק לבעלים');
+    return void res.json({ fields: await readLease(m.workspaceId, String(b.lease_id ?? '')) });
+  }
+  const me = await requireElevated(req); // tenant ID photos: verified session only
+  if (me.role !== 'owner') throw new HttpError(403, 'רק לבעלים');
   if (b.action !== 'scan-id') throw new HttpError(400, 'פעולה לא מוכרת');
   const ids: string[] = Array.isArray(b.doc_ids) ? b.doc_ids.filter((x: unknown) => typeof x === 'string').slice(0, 4) : [];
   if (!ids.length) throw new HttpError(400, 'לא נבחרו תמונות');

@@ -171,8 +171,7 @@ export const SCHEMAS: Partial<Record<Collection, { title: string; singular: stri
       { key: 'name', label: 'שם', type: 'text', required: true },
       { key: 'phone', label: 'טלפון', type: 'tel', required: true, half: true },
       { key: 'email', label: 'מייל', type: 'email', half: true },
-      { key: 'id_number', label: 'מספר ת״ז', type: 'text', half: true },
-      { key: 'birth_date', label: 'תאריך לידה', type: 'date', half: true },
+      // ID number and birth date live in 'tenant_private' (verified sessions only): edited from the tenant's document file
       { key: 'note', label: 'הערות', type: 'textarea' },
     ],
   },

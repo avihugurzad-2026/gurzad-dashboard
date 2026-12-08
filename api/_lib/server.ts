@@ -49,21 +49,29 @@ export function handler(fn: (req: VercelRequest, res: VercelResponse) => Promise
 }
 
 /** Agent data access for one workspace, backed by the `records` table (service role — scoped by workspace id here). */
+/** Tenant ID data and document files: never handed to the AI agents (WhatsApp / in-app chat), whatever they are asked. */
+export const SENSITIVE_COLLECTIONS = new Set(['tenant_docs', 'tenant_private']);
+
 export function recordsData(workspaceId: string): AgentData {
   const sb = sbAdmin();
+  const guard = (c: string) => { if (SENSITIVE_COLLECTIONS.has(c)) throw new HttpError(403, 'מידע מוגן'); };
   return {
     async all(collection) {
+      if (SENSITIVE_COLLECTIONS.has(collection)) return [];
       const { data, error } = await sb.from('gd_records').select('id, data').eq('workspace_id', workspaceId).eq('collection', collection).limit(5000);
       if (error) throw error;
       return (data ?? []).map((r) => ({ ...(r.data as object), id: r.id })) as Row[];
     },
     async add(collection, data) {
+      guard(collection);
       const { error } = await sb.from('gd_records').insert({ id: crypto.randomUUID(), workspace_id: workspaceId, collection, data });
       if (error) throw error;
     },
-    async update(_collection, id, patch) {
-      const { data: cur } = await sb.from('gd_records').select('data').eq('id', id).eq('workspace_id', workspaceId).single();
-      const { error } = await sb.from('gd_records').update({ data: { ...(cur?.data as object), ...patch } }).eq('id', id).eq('workspace_id', workspaceId);
+    async update(collection, id, patch) {
+      guard(collection);
+      const { data: cur } = await sb.from('gd_records').select('data').eq('id', id).eq('workspace_id', workspaceId).eq('collection', collection).single();
+      if (!cur) throw new HttpError(404, 'לא נמצא');
+      const { error } = await sb.from('gd_records').update({ data: { ...(cur.data as object), ...patch } }).eq('id', id).eq('workspace_id', workspaceId).eq('collection', collection);
       if (error) throw error;
     },
   };

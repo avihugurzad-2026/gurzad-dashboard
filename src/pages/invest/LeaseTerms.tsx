@@ -7,6 +7,7 @@ import { api } from '../../lib/api';
 import { daysUntil, longDate, money, today } from '../../lib/format';
 import { Badge, Card, CardHead, Empty, Meter } from '../../ui/kit';
 import { Sheet, useToast } from '../../ui/overlay';
+import { isElevated } from '../../lib/security';
 import { useFileDrop } from '../../ui/drop';
 import './lease-terms.css';
 
@@ -156,7 +157,7 @@ const KIND_LABEL: Record<Kind, string> = { base: 'שכירות', option: 'אופ
 function LeaseScanSheet({ l, p, f, onClose }: { l: Rec; p: Rec; f: LeaseFields; onClose: () => void }) {
   const toast = useToast();
   const existing = store.all('tenants').filter((t) => t.property_id === p.id);
-  const fresh = (f.tenants ?? []).filter((t) => t.name && !existing.some((e) => (t.id_number && e.id_number === t.id_number) || e.name === t.name));
+  const fresh = (f.tenants ?? []).filter((t) => t.name && !existing.some((e) => e.name === t.name));
   const [take, setTake] = useState({ periods: !!f.periods?.length, guarantee: !!f.guarantee, tenants: fresh.length > 0 && existing.length === 0 });
   const rows: Period[] = (f.periods ?? []).filter((x) => x.start && x.end).map((x) => ({ id: uid(), kind: x.kind, start: x.start, end: x.end, rent: x.kind === 'grace' ? 0 : Math.round(x.rent ?? 0), ...(x.kind === 'option' ? { notice_days: x.notice_days || undefined } : {}), ...(x.terms ? { terms: x.terms } : {}) }));
   const apply = () => {
@@ -167,7 +168,12 @@ function LeaseScanSheet({ l, p, f, onClose }: { l: Rec; p: Rec; f: LeaseFields; 
     if (f.notes && !l.note) extra.note = f.notes;
     if (take.periods && rows.length) { if (!commitPeriods(l, p, rows, toast, extra)) return; }
     else store.update('leases', l.id, extra);
-    if (take.tenants) fresh.forEach((t) => store.add('tenants', { property_id: p.id, name: t.name, phone: t.phone ?? '', email: t.email ?? '', id_number: t.id_number ?? '' }));
+    // ID numbers go to the tenant's protected file, never onto the tenant record (readable by the whole investments area)
+    if (take.tenants) fresh.forEach((t) => {
+      const rec = store.add('tenants', { property_id: p.id, name: t.name, phone: t.phone ?? '', email: t.email ?? '' });
+      const id = String(t.id_number ?? '').replace(/\D/g, '');
+      if (id && isElevated()) store.add('tenant_private', { tenant_id: rec.id, property_id: p.id, id_number: id });
+    });
     toast('החוזה עודכן מהקובץ');
     onClose();
   };
