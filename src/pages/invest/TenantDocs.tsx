@@ -44,6 +44,10 @@ const ID_FIELDS: [string, string, string?][] = [
 ];
 
 const GROUPS: [string, string][] = [['tenant', 'זיהוי'], ['income', 'הכנסות'], ['guarantor', 'ערבים'], ['security', 'בטוחות'], ['other', 'נוסף']];
+/** Guarantees, checks, guarantors and the signed lease belong to the property, not to one tenant. */
+const PROPERTY_GROUPS = ['guarantor', 'security'];
+const PROPERTY_KINDS = new Set([...DOC_KINDS.filter((k) => PROPERTY_GROUPS.includes(k.group)).map((k) => k.key), 'signed_lease']);
+const isPropertyDoc = (d: Rec) => !d.tenant_id || PROPERTY_KINDS.has(kindOf(d));
 
 function useDocUrl(d?: Rec | null) {
   const [url, setUrl] = useState<string>(d?.url ?? '');
@@ -82,8 +86,12 @@ function DocThumb({ d, onClick }: { d: Rec; onClick: () => void }) {
 }
 
 /** One tenant's private document file: ID, income, guarantors, securities. Visible to the owner only. */
-export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
-  const docs = useCollection('tenant_docs', (d) => d.tenant_id === t.id, [t.id]);
+/** Without `t`: the property's own file (guarantees, checks, guarantors, signed lease). With `t`: that tenant's ID, income and other papers. */
+export function TenantDocs({ p, t }: { p: Rec; t?: Rec }) {
+  const scope = t ? 'tenant' : 'property';
+  const docs = useCollection('tenant_docs', (d) => (t ? d.tenant_id === t.id && !isPropertyDoc(d) : d.property_id === p.id && isPropertyDoc(d)), [p.id, t?.id]);
+  const kinds = DOC_KINDS.filter((k) => (scope === 'property' ? PROPERTY_KINDS.has(k.key) || k.key === 'other' : !PROPERTY_KINDS.has(k.key)));
+  const groups = GROUPS.filter(([g]) => kinds.some((k) => k.group === g));
   const toast = useToast();
   const [kind, setKind] = useState<string | null>(null);
   const [view, setView] = useState<Rec | null>(null);
@@ -109,7 +117,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
     if (name) patch.name = name;
     if (f.id_number) patch.id_number = String(f.id_number).replace(/\D/g, '');
     if (f.birth_date) patch.birth_date = f.birth_date;
-    store.update('tenants', t.id, patch);
+    if (t) store.update('tenants', t.id, patch);
     setScan(null);
     toast('פרטי השוכר עודכנו מהתעודה');
   };
@@ -139,11 +147,11 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
     const added: string[] = [];
     try {
       for (const f of Array.from(files)) {
-        const { url, path, mime } = await uploadTenantDoc(f, p.id, t.id);
-        added.push(store.add('tenant_docs', { property_id: p.id, tenant_id: t.id, kind: k, url, path, mime, name: f.name, added: today() }).id);
+        const { url, path, mime } = await uploadTenantDoc(f, p.id, t?.id ?? 'property');
+        added.push(store.add('tenant_docs', { property_id: p.id, tenant_id: t?.id ?? null, kind: k, url, path, mime, name: f.name, added: today() }).id);
       }
       if (drive?.drive) setTimeout(() => void backup(added, true), 1500); // after the record reached the server
-      toast(files.length > 1 ? `${files.length} קבצים נשמרו` : 'נשמר בתיק השוכר');
+      toast(files.length > 1 ? `${files.length} קבצים נשמרו` : t ? 'נשמר בתיק השוכר' : 'נשמר בתיק הנכס');
     } catch { toast('ההעלאה נכשלה. נסה שוב.'); }
     setBusy(null);
   };
@@ -159,8 +167,8 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
 
   return (
     <Card className="lg-7 md-12">
-      <span id={`docs-${t.id}`} style={{ position: 'relative', top: -90 }} />
-      <CardHead title={`ת״ז ומסמכים · ${t.name}`} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך</span>}>
+      <span id={t ? `docs-${t.id}` : `secure-${p.id}`} style={{ position: 'relative', top: -90 }} />
+      <CardHead title={t ? `ת״ז ומסמכים · ${t.name}` : 'בטחונות וערבויות של הנכס'} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך</span>}>
         {drive && (!drive.drive
           ? <button className="btn btn-soft btn-sm" onClick={() => void connectDrive()}><HardDrive size={14} />{drive.connected ? 'אישור גיבוי לדרייב' : 'חיבור דרייב לגיבוי'}</button>
           : docs.length > 0 && (inDrive < docs.length
@@ -170,11 +178,11 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={gal} type="file" accept="image/*" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={file} type="file" accept="application/pdf,image/*,.doc,.docx" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
-      {GROUPS.map(([g, gl]) => (
+      {groups.map(([g, gl]) => (
         <div key={g} className="td-group">
           <div className="td-gl">{gl}</div>
           <div className="td-grid">
-            {DOC_KINDS.filter((k) => k.group === g).map((k) => {
+            {kinds.filter((k) => k.group === g).map((k) => {
               const list = byKind(k.key);
               return (
                 <div key={k.key} className={`td-tile${list.length ? ' has' : ''}${overKind === k.key ? ' drop-over' : ''}`} {...dropProps(k.key)}>
@@ -184,7 +192,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
                     {list.length > 0 && <span className="td-count">{list.length}</span>}
                   </button>
                   {list.length > 0 && <div className="td-thumbs">{list.slice(0, 4).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>}
-                  {k.key === 'id' && list.length > 0 && <button type="button" className="btn btn-primary btn-sm td-scan" disabled={scan?.busy} onClick={() => void readId()}><Sparkles size={14} />{scan?.busy ? 'קורא את התעודה…' : t.id_details ? 'קריאה מחדש של הפרטים' : 'חילוץ פרטים מהתעודה'}</button>}
+                  {t && k.key === 'id' && list.length > 0 && <button type="button" className="btn btn-primary btn-sm td-scan" disabled={scan?.busy} onClick={() => void readId()}><Sparkles size={14} />{scan?.busy ? 'קורא את התעודה…' : t?.id_details ? 'קריאה מחדש של הפרטים' : 'חילוץ פרטים מהתעודה'}</button>}
                   <div className="td-acts">
                     {busy === k.key ? <span className="meta">מעלה…</span> : <>
                       <button type="button" className="btn btn-soft btn-sm" onClick={() => pick(k.key, 'cam')}><Camera size={14} />צילום</button>

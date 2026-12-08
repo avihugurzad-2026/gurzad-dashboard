@@ -1,7 +1,7 @@
 import { Suspense, lazy, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, ShieldCheck, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
 import { store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
@@ -219,6 +219,7 @@ function LeaseTab({ p }: { p: Rec }) {
               {t.phone && <a className="chip" href={`https://wa.me/972${t.phone.replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} />וואטסאפ</a>}
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
               <button className="chip" onClick={() => document.getElementById(`docs-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><IdCard size={14} />צילום ת״ז ומסמכים</button>
+              <button className="chip" onClick={() => document.getElementById(`secure-${p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><ShieldCheck size={14} />בטחונות וערבויות</button>
             </div>
             <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
           </>
@@ -247,6 +248,7 @@ function LeaseTab({ p }: { p: Rec }) {
           </>
         )}
       </Card>
+      <TenantDocs p={p} />
       {tCrud.sheet}{lCrud.sheet}
     </Stagger>
   );

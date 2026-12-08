@@ -72,7 +72,9 @@ export async function backupTenantDocs(row: TokenRow, opts: { budgetMs?: number;
     try {
       const p = props.get(d.property_id), t = tenants.get(d.tenant_id);
       const pf = await folder(token, `prop:${d.property_id}`, clean(p?.name || p?.address || 'נכס'), propsRoot, cache);
-      const tf = await folder(token, `tenant:${d.tenant_id}`, clean(t?.name || 'שוכר'), pf, cache);
+      const tf = d.tenant_id
+        ? await folder(token, `tenant:${d.tenant_id}`, clean(t?.name || 'שוכר'), pf, cache)
+        : await folder(token, `secure:${d.property_id}`, 'בטחונות וערבויות', pf, cache);
       const { data: blob, error: dl } = await sb.storage.from('gd-tenant-docs').download(d.path);
       if (dl || !blob) throw dl || new Error('download');
       const ext = String(d.path).split('.').pop();
