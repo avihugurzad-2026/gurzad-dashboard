@@ -13,7 +13,7 @@ import { TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
 import { TenantDocs } from './TenantDocs';
 import { PropertyFiles } from './PropertyFiles';
-import { LeaseFiles, LeaseTermsSheet, LeaseTermsView, rentOn } from './LeaseTerms';
+import { LeaseFiles, LeasePeriodsCard, rentOn } from './LeaseTerms';
 const HandoverLazy = lazy(() => import('./handover/Protocol').then((m) => ({ default: m.HandoverTab })));
 const HandoverTab = ({ p }: { p: Rec }) => <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="טוען" />}><HandoverLazy p={p} /></Suspense>;
 
@@ -199,7 +199,6 @@ function LeaseTab({ p }: { p: Rec }) {
   const tCrud = useCrud('tenants', { property_id: p.id });
   const lCrud = useCrud('leases', { property_id: p.id });
   const [ti, setTi] = useState(0);
-  const [terms, setTerms] = useState(false);
   const t = tenants[Math.min(ti, Math.max(0, tenants.length - 1))];
   const sorted = [...leases].sort((a, b) => b.end.localeCompare(a.end));
   const cur = sorted[0];
@@ -239,16 +238,14 @@ function LeaseTab({ p }: { p: Rec }) {
               <dt>הצמדה</dt><dd>{cur.indexation}</dd>
               {(cur.pay_method || t?.pay_method) && <><dt>אמצעי תשלום</dt><dd>{cur.pay_method || t?.pay_method}</dd></>}
               <dt>בטוחות</dt><dd>{cur.guarantee || '—'}</dd>
-              {cur.option && <><dt>אופציה</dt><dd>{cur.option}</dd></>}
               {cur.link && <><dt>קישור לחוזה</dt><dd><a href={cur.link} target="_blank" rel="noreferrer">פתיחה</a></dd></>}
             </dl>
-            <LeaseTermsView l={cur} onEdit={() => setTerms(true)} />
             <LeaseFiles l={cur} p={p} />
-            {terms && <LeaseTermsSheet l={cur} p={p} open onClose={() => setTerms(false)} />}
             {sorted.length > 1 && <p className="meta" style={{ marginTop: 14 }}>{sorted.length - 1} חוזים קודמים שמורים.</p>}
           </>
         )}
       </Card>
+      {cur && <LeasePeriodsCard l={cur} p={p} />}
       <TenantDocs p={p} />
       {tCrud.sheet}{lCrud.sheet}
     </Stagger>
