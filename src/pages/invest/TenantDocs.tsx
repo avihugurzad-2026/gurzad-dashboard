@@ -87,7 +87,7 @@ function DocThumb({ d, onClick }: { d: Rec; onClick: () => void }) {
 
 /** One tenant's private document file: ID, income, guarantors, securities. Visible to the owner only. */
 /** Without `t`: the property's own file (guarantees, checks, guarantors, signed lease). With `t`: that tenant's ID, income and other papers. */
-export function TenantDocs({ p, t }: { p: Rec; t?: Rec }) {
+export function TenantDocs({ p, t, lease, className = 'lg-7 md-12' }: { p: Rec; t?: Rec; lease?: Rec; className?: string }) {
   const scope = t ? 'tenant' : 'property';
   const docs = useCollection('tenant_docs', (d) => (t ? d.tenant_id === t.id && !isPropertyDoc(d) : d.property_id === p.id && isPropertyDoc(d)), [p.id, t?.id]);
   const kinds = DOC_KINDS.filter((k) => (scope === 'property' ? PROPERTY_KINDS.has(k.key) || k.key === 'other' : !PROPERTY_KINDS.has(k.key)));
@@ -166,7 +166,7 @@ export function TenantDocs({ p, t }: { p: Rec; t?: Rec }) {
   const cur = kind ? DOC_KINDS.find((k) => k.key === kind) : null;
 
   return (
-    <Card className="lg-7 md-12">
+    <Card className={className}>
       <span id={t ? `docs-${t.id}` : `secure-${p.id}`} style={{ position: 'relative', top: -90 }} />
       <CardHead title={t ? `ת״ז ומסמכים · ${t.name}` : 'בטחונות וערבויות של הנכס'} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך</span>}>
         {drive && (!drive.drive
@@ -178,6 +178,7 @@ export function TenantDocs({ p, t }: { p: Rec; t?: Rec }) {
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={gal} type="file" accept="image/*" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={file} type="file" accept="application/pdf,image/*,.doc,.docx" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+      {!t && <GuaranteeBox lease={lease} />}
       {groups.map(([g, gl]) => (
         <div key={g} className="td-group">
           <div className="td-gl">{gl}</div>
@@ -207,11 +208,11 @@ export function TenantDocs({ p, t }: { p: Rec; t?: Rec }) {
         </div>
       ))}
 
-      <Sheet open={!!cur} onClose={() => setKind(null)} title={cur?.label ?? ''}>
+      <Sheet open={!!cur} onClose={() => setKind(null)} title={cur?.label ?? ''}><div className="sheet-body">
         {cur && (byKind(cur.key).length === 0 ? <p className="meta">עוד אין קבצים. מצלמים או מעלים מהכפתורים בכרטיס.</p> : (
           <div className="td-thumbs lg">{byKind(cur.key).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>
         ))}
-      </Sheet>
+      </div></Sheet>
       {scan?.fields && <IdConfirm f={scan.fields} onCancel={() => setScan(null)} onSave={saveId} />}
       {view && <DocViewer d={view} onClose={() => setView(null)} onDelete={() => del(view)} />}
     </Card>
@@ -223,7 +224,7 @@ function IdConfirm({ f, onCancel, onSave }: { f: IdFields; onCancel: () => void;
   const idOk = !v.id_number || validIsraeliId(String(v.id_number));
   const expired = v.expiry_date && v.expiry_date < today();
   return (
-    <Sheet open onClose={onCancel} title="הפרטים שנקראו מהתעודה" footer={<><button className="btn btn-ghost" onClick={onCancel}>ביטול</button><button className="btn btn-primary" onClick={() => onSave(v)}><Check size={15} />שמירה בפרטי השוכר</button></>}>
+    <Sheet open onClose={onCancel} title="הפרטים שנקראו מהתעודה" footer={<div className="sheet-foot"><span className="grow" /><button className="btn btn-ghost" onClick={onCancel}>ביטול</button><button className="btn btn-primary" onClick={() => onSave(v)}><Check size={15} />שמירה בפרטי השוכר</button></div>}><div className="sheet-body">
       <p className="meta" style={{ marginTop: 0 }}>Gemini קרא את התמונות. כדאי לעבור על הפרטים ולתקן אם צריך לפני השמירה.</p>
       {!idOk && <p className="neg" style={{ margin: '0 0 10px' }}>ספרת הביקורת של מספר הת״ז לא מסתדרת. כדאי לבדוק מול התמונה.</p>}
       {expired && <p className="neg" style={{ margin: '0 0 10px' }}>תוקף התעודה עבר.</p>}
@@ -236,7 +237,7 @@ function IdConfirm({ f, onCancel, onSave }: { f: IdFields; onCancel: () => void;
         ))}
       </div>
       {Array.isArray(v.children) && v.children.length > 0 && <p className="meta">ילדים בספח: {v.children.map((c: any) => c.name).filter(Boolean).join(', ')}</p>}
-    </Sheet>
+    </div></Sheet>
   );
 }
 
@@ -260,6 +261,25 @@ function DocViewer({ d, onClose, onDelete }: { d: Rec; onClose: () => void; onDe
       <div className="td-vbody">
         {!url ? <span className="meta">טוען…</span> : isImage(d) ? <img src={url} alt={label} /> : String(d.mime).includes('pdf') ? <iframe src={url} title={label} /> : <a className="btn btn-primary" href={url} target="_blank" rel="noreferrer">פתיחת הקובץ</a>}
       </div>
+    </div>
+  );
+}
+
+/** A separate box in the property's securities card: what guarantees the lease requires, in words (Gemini fills it from the lease). */
+function GuaranteeBox({ lease }: { lease?: Rec }) {
+  const toast = useToast();
+  const [edit, setEdit] = useState<string | null>(null);
+  if (!lease) return null;
+  const save = () => { store.update('leases', lease.id, { guarantee: (edit ?? '').trim() }); setEdit(null); toast('נשמר'); };
+  return (
+    <div className="td-guarantee">
+      <div className="spread"><b>הבטוחות לפי החוזה</b>{edit === null && <button className="btn btn-ghost btn-sm" onClick={() => setEdit(lease.guarantee ?? '')}>{lease.guarantee ? 'עריכה' : 'הוספה'}</button>}</div>
+      {edit === null
+        ? <p className={lease.guarantee ? '' : 'meta'}>{lease.guarantee || 'עוד לא צוין. למשל: ערבות בנקאית 3 חודשים, שטר חוב 50,000 ₪ ו-2 ערבים.'}</p>
+        : <>
+          <textarea className="input" rows={2} autoFocus value={edit} onChange={(e) => setEdit(e.target.value)} aria-label="הבטוחות לפי החוזה" placeholder="ערבות בנקאית, שטר חוב, ערבים, צ׳קים, פיקדון" />
+          <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}><button className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>ביטול</button><button className="btn btn-primary btn-sm" onClick={save}>שמירה</button></div>
+        </>}
     </div>
   );
 }

@@ -173,20 +173,16 @@ export const SCHEMAS: Partial<Record<Collection, { title: string; singular: stri
       { key: 'email', label: 'מייל', type: 'email', half: true },
       { key: 'id_number', label: 'מספר ת״ז', type: 'text', half: true },
       { key: 'birth_date', label: 'תאריך לידה', type: 'date', half: true },
-      { key: 'since', label: 'גר בנכס מאז', type: 'date', half: true },
       { key: 'note', label: 'הערות', type: 'textarea' },
     ],
   },
   leases: {
     title: 'חוזים', singular: 'חוזה',
+    // Dates, rent and grace come from lease.periods (see LeaseTerms.tsx); guarantees live with the property's securities.
     fields: [
-      { key: 'start', label: 'תחילה', type: 'date', required: true, half: true },
-      { key: 'end', label: 'סיום', type: 'date', required: true, half: true },
-      { key: 'monthly_rent', label: 'שכירות חודשית', type: 'money', required: true, half: true },
       { key: 'indexation', label: 'הצמדה', type: 'select', options: ['ללא', 'מדד המחירים לצרכן', 'דולר'], default: 'ללא', half: true },
       { key: 'pay_method', label: 'אמצעי תשלום', type: 'select', options: ['העברה בנקאית', 'צ׳קים', 'הוראת קבע', 'מזומן'], default: 'העברה בנקאית', half: true },
-      { key: 'guarantee', label: 'בטוחות', type: 'text', placeholder: 'ערבות בנקאית, שטר חוב…' },
-      { key: 'link', label: 'קישור לחוזה החתום', type: 'url' },
+      { key: 'note', label: 'הערות', type: 'textarea' },
     ],
   },
   rent_payments: {
