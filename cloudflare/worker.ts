@@ -43,6 +43,7 @@ const RAW_BODY = new Set(['whatsapp-webhook']); // signature is checked on the r
 // Same as vercel.json "crons" (UTC). Key: "HH:MM".
 const CRONS: Record<string, string[]> = {
   '03:00': ['/api/integrations'],
+  '03:20': ['/api/google?action=drive-backup'],
   '03:30': ['/api/notify?job=meta_warm'],
   '04:00': ['/api/notify?job=wa&slot=4'],
   '05:00': ['/api/status-check', '/api/notify?job=wa&slot=5'],

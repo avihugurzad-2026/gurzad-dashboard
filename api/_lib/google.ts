@@ -5,7 +5,8 @@ import { PLAN_COLLECTIONS, AREA_OF, addDaysIso, categoryOf, catHex, dateOf } fro
 // Google Calendar, one connection per dashboard user (OAuth 2.0 web flow, offline access).
 // The refresh token is stored encrypted (AES-256-GCM) in gd_google_tokens, which only the service role can read.
 export const googleReady = () => has('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET');
-const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events'];
+// drive.file: only files and folders this app creates (the tenant-document backup), never the rest of the Drive.
+const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/drive.file'];
 const TZ = 'Asia/Jerusalem';
 const appUrl = (host?: string) => (env('APP_URL') || `https://${host}`).replace(/\/$/, '');
 export const redirectUri = (host?: string) => `${appUrl(host)}/api/google?action=callback`;
@@ -65,12 +66,12 @@ export async function finishConnect(userId: string, code: string, host?: string)
   if (error) throw error;
 }
 
-type TokenRow = { user_id: string; workspace_id: string; google_email: string | null; refresh_token_enc: string; push_enabled: boolean; synced_at: string | null };
+export type TokenRow = { user_id: string; workspace_id: string; google_email: string | null; refresh_token_enc: string; push_enabled: boolean; synced_at: string | null };
 export async function tokenRow(userId: string): Promise<TokenRow | null> {
   const { data } = await sbAdmin().from('gd_google_tokens').select('*').eq('user_id', userId).maybeSingle();
   return (data as TokenRow) ?? null;
 }
-async function accessToken(row: TokenRow) {
+export async function accessToken(row: TokenRow) {
   try { return (await tokenCall({ grant_type: 'refresh_token', refresh_token: open(row.refresh_token_enc) })).access_token; }
   catch (e: any) {
     if (e?.google === 'invalid_grant') { // revoked in Google, or expired: forget it so the user sees "connect" again

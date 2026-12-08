@@ -58,6 +58,13 @@ export function AppShell() {
   const [how, setHow] = useState(false);
   const list = useDerived(() => alerts());
   const bellRef = useRef<HTMLDivElement>(null);
+  // Back from Google's consent screen: return to the page that started it (e.g. a tenant's document file).
+  useEffect(() => {
+    if (!/[?&]google=/.test(loc.search)) return;
+    let back: string | null = null;
+    try { back = sessionStorage.getItem('gd-after-google'); sessionStorage.removeItem('gd-after-google'); } catch { /* */ }
+    if (back && back.startsWith('/') && back !== loc.pathname) nav(back + (back.includes('?') ? '&' : '?') + loc.search.slice(1).split('&').filter((x) => x.startsWith('google=')).join('&'), { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const inst = useInstall();
   const mobile = () => matchMedia('(max-width: 767px)').matches;
   useEffect(() => { setBadge(list.length); }, [list.length]);

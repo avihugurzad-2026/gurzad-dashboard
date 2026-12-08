@@ -246,6 +246,28 @@ export async function uploadPropertyFile(file: File, propertyId: string, folder:
   if (error) throw error;
   return { path, mime };
 }
+/** Tenant identity documents (ID, payslips, guarantors…) live in their own private bucket that only the owner can read. */
+const TENANT_BUCKET = 'gd-tenant-docs';
+export async function uploadTenantDoc(file: File, propertyId: string, tenantId: string): Promise<{ url?: string; path?: string; mime: string }> {
+  const isImg = file.type.startsWith('image/') && !/svg/.test(file.type);
+  if (DEMO) return { url: isImg ? await downscale(file, 1600) : await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result as string); fr.readAsDataURL(file); }), mime: isImg ? 'image/jpeg' : file.type };
+  const ext = isImg ? 'jpg' : (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const path = `${workspaceId}/${propertyId}/${tenantId}/${uid()}.${ext}`;
+  const blob = isImg ? await downscaleBlob(file, 2200, 0.86) : file;   // IDs must stay legible
+  const mime = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
+  const { error } = await supabase!.storage.from(TENANT_BUCKET).upload(path, blob, { contentType: mime });
+  if (error) throw error;
+  return { path, mime };
+}
+export async function tenantDocUrl(path: string, download?: string): Promise<string> {
+  if (DEMO || !path) return '';
+  const { data } = await supabase!.storage.from(TENANT_BUCKET).createSignedUrl(path, 10 * 60, download ? { download } : undefined);
+  return data?.signedUrl ?? '';
+}
+export async function removeTenantFile(path?: string) {
+  if (DEMO || !path) return;
+  await supabase!.storage.from(TENANT_BUCKET).remove([path]).catch(() => null);
+}
 const fileUrls = new Map<string, { at: number; url: Promise<string> }>();
 /** A short-lived link to a stored file, cached for 45 minutes. */
 export function propertyFileUrl(path: string): Promise<string> {
