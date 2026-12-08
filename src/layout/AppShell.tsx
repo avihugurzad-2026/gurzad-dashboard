@@ -196,7 +196,7 @@ export function AppShell() {
       </main>
 
       {/* ---- mobile ---- */}
-      <button className="fab" aria-label="הוספה מהירה" onClick={() => { haptic(); setQuick(true); }}><Plus size={24} /></button>
+      {!/\/(protocol|handover\/templates)(\/|$)/.test(loc.pathname) && <button className="fab" aria-label="הוספה מהירה" onClick={() => { haptic(); setQuick(true); }}><Plus size={24} /></button>}
       <nav className="tabbar" aria-label="ניווט ראשי">
         {AREAS.filter((a) => !('desktopOnly' in a)).map((a) => {
           const on = cur === a.to;

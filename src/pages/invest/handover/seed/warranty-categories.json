@@ -1,0 +1,104 @@
+{
+  "_note_he": "לפי סיכום מקור משפטי (brigalaw.co.il) לחוק המכר (דירות) והתוספת שלו — לאמת מול הנוסח העדכני. לא ייעוץ משפטי.",
+  "warranty_categories": [
+    {
+      "key": "other",
+      "labels": {
+        "he": "כל אי־התאמה אחרת (לא יסודית)",
+        "en": "Any other non-conformity (not fundamental)"
+      },
+      "inspection_period_months": 12,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "frames_carpentry",
+      "labels": {
+        "he": "מסגרות ונגרות, כולל אלומיניום",
+        "en": "Frames & carpentry, incl. aluminium"
+      },
+      "inspection_period_months": 24,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "flooring_cladding",
+      "labels": {
+        "he": "ריצוף וחיפוי פנים",
+        "en": "Interior flooring & cladding"
+      },
+      "inspection_period_months": 24,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "machinery_heaters",
+      "labels": {
+        "he": "מכונות ודוודים",
+        "en": "Machinery & water heaters"
+      },
+      "inspection_period_months": 36,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "yard",
+      "labels": {
+        "he": "פיתוח חצר, כולל שקיעות",
+        "en": "Yard works, incl. subsidence"
+      },
+      "inspection_period_months": 36,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "thermal_insulation",
+      "labels": {
+        "he": "בידוד תרמי",
+        "en": "Thermal insulation"
+      },
+      "inspection_period_months": 36,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "piping",
+      "labels": {
+        "he": "צנרת מים, הסקה, ביוב, כולל נזילות",
+        "en": "Water, heating, drainage & sewage piping"
+      },
+      "inspection_period_months": 48,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "waterproofing",
+      "labels": {
+        "he": "איטום המבנה",
+        "en": "Waterproofing of the building"
+      },
+      "inspection_period_months": 48,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "cracks",
+      "labels": {
+        "he": "סדקים מעל 1.5 מ\"מ ברכיבים לא נושאים",
+        "en": "Cracks > 1.5 mm in non-load-bearing elements"
+      },
+      "inspection_period_months": 60,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "external_cladding",
+      "labels": {
+        "he": "התנתקות חיפויי חוץ",
+        "en": "Detachment of external cladding"
+      },
+      "inspection_period_months": 84,
+      "warranty_period_months": 36
+    },
+    {
+      "key": "fundamental",
+      "labels": {
+        "he": "אי־התאמה יסודית",
+        "en": "Fundamental non-conformity"
+      },
+      "inspection_period_months": 240,
+      "warranty_period_months": 36
+    }
+  ]
+}

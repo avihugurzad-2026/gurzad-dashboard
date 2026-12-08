@@ -32,4 +32,5 @@ export type Collection =
   | 'home_tasks' | 'shopping' | 'transactions' | 'budgets' | 'bills' | 'maintenance' | 'documents'
   | 'businesses' | 'invoices' | 'clients' | 'biz_expenses' | 'biz_tasks' | 'integrations'
   | 'properties' | 'tenants' | 'leases' | 'rent_payments' | 'prop_tasks' | 'photos' | 'alert_rules'
-  | 'monitors' | 'wa_messages' | 'members' | 'parameters' | 'events' | 'settings';
+  | 'monitors' | 'wa_messages' | 'members' | 'parameters' | 'events' | 'settings'
+  | 'ho_protocols' | 'ho_templates';

@@ -1,0 +1,3034 @@
+{
+  "entry_types": [
+    {
+      "key": "defect",
+      "labels": {
+        "he": "ליקוי",
+        "en": "Defect"
+      },
+      "plural": {
+        "he": "ליקויים",
+        "en": "Defects"
+      },
+      "icon": "alert-triangle",
+      "color": "#C62828",
+      "ref_prefix": "DEF-",
+      "scope": [
+        "area",
+        "protocol"
+      ],
+      "scale": "severity",
+      "workflow": {
+        "states": [
+          {
+            "key": "open",
+            "labels": {
+              "he": "פתוח",
+              "en": "Open"
+            },
+            "color": "#C62828",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "in_progress",
+            "labels": {
+              "he": "בטיפול",
+              "en": "In progress"
+            },
+            "color": "#F57C00",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "reported_fixed",
+            "labels": {
+              "he": "דווח כתוקן",
+              "en": "Reported fixed"
+            },
+            "color": "#1565C0",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "verified_closed",
+            "labels": {
+              "he": "נסגר לאחר אימות",
+              "en": "Verified closed"
+            },
+            "color": "#2E7D32",
+            "is_final": true,
+            "is_initial": false
+          },
+          {
+            "key": "reopened",
+            "labels": {
+              "he": "נפתח מחדש",
+              "en": "Reopened"
+            },
+            "color": "#AD1457",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "disputed",
+            "labels": {
+              "he": "במחלוקת",
+              "en": "Disputed"
+            },
+            "color": "#6A1B9A",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "wont_fix",
+            "labels": {
+              "he": "לא יתוקן",
+              "en": "Won't fix"
+            },
+            "color": "#757575",
+            "is_final": true,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "open",
+            "to": "in_progress",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "in_progress",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "reported_fixed",
+            "to": "verified_closed",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ]
+          },
+          {
+            "from": "reported_fixed",
+            "to": "reopened",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "reopened",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "open",
+            "to": "disputed",
+            "roles": [
+              "contractor_rep",
+              "landlord",
+              "admin"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "disputed",
+            "to": "open",
+            "roles": [
+              "admin",
+              "agent"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "wont_fix",
+            "roles": [
+              "admin"
+            ],
+            "requires_comment": true
+          }
+        ]
+      },
+      "behavior": {
+        "requires_photo": true,
+        "tracks_followup": true,
+        "carry_to_next_protocol": true,
+        "blocks_signature_if_open": false,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "exact_location",
+          "type": "location",
+          "labels": {
+            "he": "מיקום מדויק",
+            "en": "Exact location"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "quick_chips_he": [
+            "קיר צפוני",
+            "קיר דרומי",
+            "קיר מזרחי",
+            "קיר מערבי",
+            "ליד החלון",
+            "ליד הדלת",
+            "תקרה",
+            "רצפה"
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "category",
+          "type": "select",
+          "labels": {
+            "he": "קטגוריה",
+            "en": "Category"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "incomplete",
+              "labels": {
+                "he": "לא גמור",
+                "en": "Incomplete"
+              }
+            },
+            {
+              "key": "defective",
+              "labels": {
+                "he": "פגום",
+                "en": "Defective"
+              }
+            },
+            {
+              "key": "damaged",
+              "labels": {
+                "he": "ניזוק",
+                "en": "Damaged"
+              }
+            },
+            {
+              "key": "spec_deviation",
+              "labels": {
+                "he": "סטייה מהמפרט",
+                "en": "Spec deviation"
+              }
+            },
+            {
+              "key": "design_query",
+              "labels": {
+                "he": "שאלת תכנון",
+                "en": "Design query"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "severity",
+          "type": "scale",
+          "labels": {
+            "he": "חומרה",
+            "en": "Severity"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "scale": "severity",
+          "pdf_column": true
+        },
+        {
+          "key": "warranty_category",
+          "type": "select",
+          "labels": {
+            "he": "קטגוריית בדק",
+            "en": "Warranty category"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options_source": "warranty_categories"
+        },
+        {
+          "key": "spec_ref",
+          "type": "text",
+          "labels": {
+            "he": "הפניה למפרט",
+            "en": "Spec ref"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "visible_if": {
+            "category": "spec_deviation"
+          }
+        },
+        {
+          "key": "responsible_party",
+          "type": "party",
+          "labels": {
+            "he": "גורם אחראי",
+            "en": "Responsible party"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "contractor",
+              "labels": {
+                "he": "קבלן",
+                "en": "Contractor"
+              }
+            },
+            {
+              "key": "subcontractor",
+              "labels": {
+                "he": "קבלן משנה",
+                "en": "Subcontractor"
+              }
+            },
+            {
+              "key": "supplier",
+              "labels": {
+                "he": "ספק",
+                "en": "Supplier"
+              }
+            },
+            {
+              "key": "landlord",
+              "labels": {
+                "he": "משכיר",
+                "en": "Landlord"
+              }
+            },
+            {
+              "key": "tenant",
+              "labels": {
+                "he": "שוכר",
+                "en": "Tenant"
+              }
+            },
+            {
+              "key": "buyer",
+              "labels": {
+                "he": "רוכש",
+                "en": "Buyer"
+              }
+            },
+            {
+              "key": "tbd",
+              "labels": {
+                "he": "טרם נקבע",
+                "en": "TBD"
+              }
+            }
+          ],
+          "allow_free_text": true,
+          "pdf_column": true
+        },
+        {
+          "key": "target_date",
+          "type": "computed",
+          "labels": {
+            "he": "תאריך יעד",
+            "en": "Target date"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "formula": "created_at + scale.severity.default_days",
+          "editable": true,
+          "pdf_column": true
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card",
+          "summary_section"
+        ],
+        "display": "cards",
+        "summary_columns": [
+          "ref",
+          "area",
+          "item",
+          "description",
+          "severity",
+          "responsible_party",
+          "target_date",
+          "status"
+        ]
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "request",
+      "labels": {
+        "he": "בקשה",
+        "en": "Request"
+      },
+      "plural": {
+        "he": "בקשות",
+        "en": "Requests"
+      },
+      "icon": "message-square",
+      "color": "#1565C0",
+      "ref_prefix": "REQ-",
+      "scope": [
+        "area",
+        "protocol"
+      ],
+      "scale": "priority",
+      "workflow": {
+        "states": [
+          {
+            "key": "submitted",
+            "labels": {
+              "he": "הוגשה",
+              "en": "Submitted"
+            },
+            "color": "#9E9E9E",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "approved",
+            "labels": {
+              "he": "אושרה",
+              "en": "Approved"
+            },
+            "color": "#2E7D32",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "approved_conditions",
+            "labels": {
+              "he": "אושרה בתנאים",
+              "en": "Approved with conditions"
+            },
+            "color": "#00838F",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "rejected",
+            "labels": {
+              "he": "נדחתה",
+              "en": "Rejected"
+            },
+            "color": "#C62828",
+            "is_final": true,
+            "is_initial": false
+          },
+          {
+            "key": "done",
+            "labels": {
+              "he": "בוצעה",
+              "en": "Done"
+            },
+            "color": "#1565C0",
+            "is_final": true,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "submitted",
+            "to": "approved",
+            "roles": [
+              "admin",
+              "agent",
+              "landlord",
+              "contractor_rep"
+            ]
+          },
+          {
+            "from": "submitted",
+            "to": "approved_conditions",
+            "roles": [
+              "admin",
+              "agent",
+              "landlord",
+              "contractor_rep"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "submitted",
+            "to": "rejected",
+            "roles": [
+              "admin",
+              "agent",
+              "landlord",
+              "contractor_rep"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "approved",
+            "to": "done",
+            "roles": [
+              "admin",
+              "agent",
+              "landlord",
+              "contractor_rep",
+              "tenant",
+              "buyer"
+            ]
+          },
+          {
+            "from": "approved_conditions",
+            "to": "done",
+            "roles": [
+              "admin",
+              "agent",
+              "landlord",
+              "contractor_rep",
+              "tenant",
+              "buyer"
+            ]
+          }
+        ]
+      },
+      "behavior": {
+        "requires_photo": false,
+        "tracks_followup": true,
+        "carry_to_next_protocol": true,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "requested_by",
+          "type": "party",
+          "labels": {
+            "he": "מבקש",
+            "en": "Requested by"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "priority",
+          "type": "scale",
+          "labels": {
+            "he": "עדיפות",
+            "en": "Priority"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "scale": "priority",
+          "pdf_column": true
+        },
+        {
+          "key": "decision_note",
+          "type": "textarea",
+          "labels": {
+            "he": "תשובה / תנאים",
+            "en": "Decision / conditions"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "labels": {
+            "he": "מועד מבוקש",
+            "en": "Due date"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "missing",
+      "labels": {
+        "he": "חוסר",
+        "en": "Missing item"
+      },
+      "plural": {
+        "he": "חוסרים",
+        "en": "Missing items"
+      },
+      "icon": "package-x",
+      "color": "#6A1B9A",
+      "ref_prefix": "MIS-",
+      "scope": [
+        "area",
+        "protocol"
+      ],
+      "scale": "severity",
+      "workflow": {
+        "states": [
+          {
+            "key": "open",
+            "labels": {
+              "he": "פתוח",
+              "en": "Open"
+            },
+            "color": "#C62828",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "in_progress",
+            "labels": {
+              "he": "בטיפול",
+              "en": "In progress"
+            },
+            "color": "#F57C00",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "reported_fixed",
+            "labels": {
+              "he": "דווח כתוקן",
+              "en": "Reported fixed"
+            },
+            "color": "#1565C0",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "verified_closed",
+            "labels": {
+              "he": "נסגר לאחר אימות",
+              "en": "Verified closed"
+            },
+            "color": "#2E7D32",
+            "is_final": true,
+            "is_initial": false
+          },
+          {
+            "key": "reopened",
+            "labels": {
+              "he": "נפתח מחדש",
+              "en": "Reopened"
+            },
+            "color": "#AD1457",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "disputed",
+            "labels": {
+              "he": "במחלוקת",
+              "en": "Disputed"
+            },
+            "color": "#6A1B9A",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "wont_fix",
+            "labels": {
+              "he": "לא יתוקן",
+              "en": "Won't fix"
+            },
+            "color": "#757575",
+            "is_final": true,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "open",
+            "to": "in_progress",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "in_progress",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "reported_fixed",
+            "to": "verified_closed",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ]
+          },
+          {
+            "from": "reported_fixed",
+            "to": "reopened",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "reopened",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "open",
+            "to": "disputed",
+            "roles": [
+              "contractor_rep",
+              "landlord",
+              "admin"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "disputed",
+            "to": "open",
+            "roles": [
+              "admin",
+              "agent"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "wont_fix",
+            "roles": [
+              "admin"
+            ],
+            "requires_comment": true
+          }
+        ]
+      },
+      "behavior": {
+        "requires_photo": false,
+        "tracks_followup": true,
+        "carry_to_next_protocol": true,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "item_name",
+          "type": "text",
+          "labels": {
+            "he": "פריט חסר",
+            "en": "Missing item"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "expected_per",
+          "type": "select",
+          "labels": {
+            "he": "לפי",
+            "en": "Expected per"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "spec",
+              "labels": {
+                "he": "מפרט",
+                "en": "Specification"
+              }
+            },
+            {
+              "key": "inventory",
+              "labels": {
+                "he": "מלאי",
+                "en": "Inventory"
+              }
+            },
+            {
+              "key": "contract",
+              "labels": {
+                "he": "חוזה",
+                "en": "Contract"
+              }
+            },
+            {
+              "key": "other",
+              "labels": {
+                "he": "אחר",
+                "en": "Other"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "qty",
+          "type": "number",
+          "labels": {
+            "he": "כמות",
+            "en": "Qty"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "default_value": 1,
+          "pdf_column": true
+        },
+        {
+          "key": "responsible_party",
+          "type": "party",
+          "labels": {
+            "he": "גורם אחראי",
+            "en": "Responsible party"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "contractor",
+              "labels": {
+                "he": "קבלן",
+                "en": "Contractor"
+              }
+            },
+            {
+              "key": "subcontractor",
+              "labels": {
+                "he": "קבלן משנה",
+                "en": "Subcontractor"
+              }
+            },
+            {
+              "key": "supplier",
+              "labels": {
+                "he": "ספק",
+                "en": "Supplier"
+              }
+            },
+            {
+              "key": "landlord",
+              "labels": {
+                "he": "משכיר",
+                "en": "Landlord"
+              }
+            },
+            {
+              "key": "tenant",
+              "labels": {
+                "he": "שוכר",
+                "en": "Tenant"
+              }
+            },
+            {
+              "key": "buyer",
+              "labels": {
+                "he": "רוכש",
+                "en": "Buyer"
+              }
+            },
+            {
+              "key": "tbd",
+              "labels": {
+                "he": "טרם נקבע",
+                "en": "TBD"
+              }
+            }
+          ],
+          "allow_free_text": true,
+          "pdf_column": true
+        },
+        {
+          "key": "target_date",
+          "type": "computed",
+          "labels": {
+            "he": "תאריך יעד",
+            "en": "Target date"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "formula": "created_at + scale.severity.default_days",
+          "editable": true,
+          "pdf_column": true
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card",
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "to_complete",
+      "labels": {
+        "he": "להשלמה",
+        "en": "To complete"
+      },
+      "plural": {
+        "he": "פריטים להשלמה",
+        "en": "Items to complete"
+      },
+      "icon": "list-todo",
+      "color": "#EF6C00",
+      "ref_prefix": "TC-",
+      "scope": [
+        "area",
+        "protocol"
+      ],
+      "scale": "priority",
+      "workflow": {
+        "states": [
+          {
+            "key": "open",
+            "labels": {
+              "he": "פתוח",
+              "en": "Open"
+            },
+            "color": "#C62828",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "in_progress",
+            "labels": {
+              "he": "בטיפול",
+              "en": "In progress"
+            },
+            "color": "#F57C00",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "reported_fixed",
+            "labels": {
+              "he": "דווח כתוקן",
+              "en": "Reported fixed"
+            },
+            "color": "#1565C0",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "verified_closed",
+            "labels": {
+              "he": "נסגר לאחר אימות",
+              "en": "Verified closed"
+            },
+            "color": "#2E7D32",
+            "is_final": true,
+            "is_initial": false
+          },
+          {
+            "key": "reopened",
+            "labels": {
+              "he": "נפתח מחדש",
+              "en": "Reopened"
+            },
+            "color": "#AD1457",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "disputed",
+            "labels": {
+              "he": "במחלוקת",
+              "en": "Disputed"
+            },
+            "color": "#6A1B9A",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "wont_fix",
+            "labels": {
+              "he": "לא יתוקן",
+              "en": "Won't fix"
+            },
+            "color": "#757575",
+            "is_final": true,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "open",
+            "to": "in_progress",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "in_progress",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "reported_fixed",
+            "to": "verified_closed",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ]
+          },
+          {
+            "from": "reported_fixed",
+            "to": "reopened",
+            "roles": [
+              "admin",
+              "agent",
+              "inspector",
+              "buyer",
+              "tenant"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "reopened",
+            "to": "reported_fixed",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "open",
+            "to": "disputed",
+            "roles": [
+              "contractor_rep",
+              "landlord",
+              "admin"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "disputed",
+            "to": "open",
+            "roles": [
+              "admin",
+              "agent"
+            ]
+          },
+          {
+            "from": "open",
+            "to": "wont_fix",
+            "roles": [
+              "admin"
+            ],
+            "requires_comment": true
+          }
+        ]
+      },
+      "behavior": {
+        "requires_photo": false,
+        "tracks_followup": true,
+        "carry_to_next_protocol": true,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "exact_location",
+          "type": "location",
+          "labels": {
+            "he": "מיקום מדויק",
+            "en": "Exact location"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "quick_chips_he": [
+            "קיר צפוני",
+            "קיר דרומי",
+            "קיר מזרחי",
+            "קיר מערבי",
+            "ליד החלון",
+            "ליד הדלת",
+            "תקרה",
+            "רצפה"
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "responsible_party",
+          "type": "party",
+          "labels": {
+            "he": "גורם אחראי",
+            "en": "Responsible party"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "contractor",
+              "labels": {
+                "he": "קבלן",
+                "en": "Contractor"
+              }
+            },
+            {
+              "key": "subcontractor",
+              "labels": {
+                "he": "קבלן משנה",
+                "en": "Subcontractor"
+              }
+            },
+            {
+              "key": "supplier",
+              "labels": {
+                "he": "ספק",
+                "en": "Supplier"
+              }
+            },
+            {
+              "key": "landlord",
+              "labels": {
+                "he": "משכיר",
+                "en": "Landlord"
+              }
+            },
+            {
+              "key": "tenant",
+              "labels": {
+                "he": "שוכר",
+                "en": "Tenant"
+              }
+            },
+            {
+              "key": "buyer",
+              "labels": {
+                "he": "רוכש",
+                "en": "Buyer"
+              }
+            },
+            {
+              "key": "tbd",
+              "labels": {
+                "he": "טרם נקבע",
+                "en": "TBD"
+              }
+            }
+          ],
+          "allow_free_text": true,
+          "pdf_column": true
+        },
+        {
+          "key": "target_date",
+          "type": "computed",
+          "labels": {
+            "he": "תאריך יעד",
+            "en": "Target date"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "formula": "created_at + scale.severity.default_days",
+          "editable": true,
+          "pdf_column": true
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card",
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "approved_change",
+      "labels": {
+        "he": "שינוי מאושר",
+        "en": "Approved change"
+      },
+      "plural": {
+        "he": "שינויים מאושרים",
+        "en": "Approved changes"
+      },
+      "icon": "paintbrush",
+      "color": "#D9A441",
+      "ref_prefix": "CHG-",
+      "scope": [
+        "area"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "requested",
+            "labels": {
+              "he": "התבקש",
+              "en": "Requested"
+            },
+            "color": "#9E9E9E",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "approved",
+            "labels": {
+              "he": "אושר",
+              "en": "Approved"
+            },
+            "color": "#2E7D32",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "approved_conditions",
+            "labels": {
+              "he": "אושר בתנאים",
+              "en": "Approved with conditions"
+            },
+            "color": "#00838F",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "rejected",
+            "labels": {
+              "he": "נדחה",
+              "en": "Rejected"
+            },
+            "color": "#C62828",
+            "is_final": true,
+            "is_initial": false
+          },
+          {
+            "key": "completed",
+            "labels": {
+              "he": "בוצע",
+              "en": "Completed"
+            },
+            "color": "#1565C0",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "restored",
+            "labels": {
+              "he": "הוחזר לקדמותו",
+              "en": "Restored"
+            },
+            "color": "#5D4037",
+            "is_final": true,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "requested",
+            "to": "approved",
+            "roles": [
+              "landlord",
+              "admin",
+              "agent"
+            ],
+            "requires_signature": true
+          },
+          {
+            "from": "requested",
+            "to": "approved_conditions",
+            "roles": [
+              "landlord",
+              "admin",
+              "agent"
+            ],
+            "requires_signature": true,
+            "requires_comment": true
+          },
+          {
+            "from": "requested",
+            "to": "rejected",
+            "roles": [
+              "landlord",
+              "admin",
+              "agent"
+            ],
+            "requires_comment": true
+          },
+          {
+            "from": "approved",
+            "to": "completed",
+            "roles": [
+              "tenant",
+              "landlord",
+              "agent"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "approved_conditions",
+            "to": "completed",
+            "roles": [
+              "tenant",
+              "landlord",
+              "agent"
+            ],
+            "requires_photo": true
+          },
+          {
+            "from": "completed",
+            "to": "restored",
+            "roles": [
+              "landlord",
+              "agent",
+              "admin"
+            ],
+            "requires_photo": true
+          }
+        ]
+      },
+      "behavior": {
+        "requires_photo": false,
+        "tracks_followup": false,
+        "carry_to_next_protocol": true,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "change_type",
+          "type": "select",
+          "labels": {
+            "he": "סוג שינוי",
+            "en": "Change type"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "painting",
+              "labels": {
+                "he": "צביעה",
+                "en": "Painting"
+              }
+            },
+            {
+              "key": "wall_mounting",
+              "labels": {
+                "he": "תלייה על קיר (מדפים/טלוויזיה)",
+                "en": "Wall mounting"
+              }
+            },
+            {
+              "key": "appliance",
+              "labels": {
+                "he": "התקנת מכשיר",
+                "en": "Appliance installation"
+              }
+            },
+            {
+              "key": "fixture",
+              "labels": {
+                "he": "החלפת אביזר",
+                "en": "Fixture replacement"
+              }
+            },
+            {
+              "key": "lock",
+              "labels": {
+                "he": "החלפת מנעול",
+                "en": "Lock change"
+              }
+            },
+            {
+              "key": "flooring",
+              "labels": {
+                "he": "ריצוף/חיפוי",
+                "en": "Flooring"
+              }
+            },
+            {
+              "key": "furniture_removal",
+              "labels": {
+                "he": "הוצאת ריהוט",
+                "en": "Furniture removal"
+              }
+            },
+            {
+              "key": "other",
+              "labels": {
+                "he": "אחר",
+                "en": "Other"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "requested_by",
+          "type": "party",
+          "labels": {
+            "he": "מבקש",
+            "en": "Requested by"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": false
+        },
+        {
+          "key": "approved_by",
+          "type": "party",
+          "labels": {
+            "he": "מאשר",
+            "en": "Approved by"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "approval_date",
+          "type": "date",
+          "labels": {
+            "he": "תאריך אישור",
+            "en": "Approval date"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "approval_method",
+          "type": "select",
+          "labels": {
+            "he": "אמצעי אישור",
+            "en": "Approval method"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "in_app_signature",
+              "labels": {
+                "he": "חתימה באפליקציה",
+                "en": "In-app signature"
+              }
+            },
+            {
+              "key": "otp",
+              "labels": {
+                "he": "אישור OTP",
+                "en": "OTP"
+              }
+            },
+            {
+              "key": "written",
+              "labels": {
+                "he": "מכתב/מסמך",
+                "en": "Written document"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "approval_signature",
+          "type": "signature",
+          "labels": {
+            "he": "חתימת המאשר",
+            "en": "Approver signature"
+          },
+          "required": false,
+          "show_in_pdf": false
+        },
+        {
+          "key": "conditions",
+          "type": "textarea",
+          "labels": {
+            "he": "תנאים",
+            "en": "Conditions"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "restore_on_exit",
+          "type": "select",
+          "labels": {
+            "he": "השבה לקדמות בסיום",
+            "en": "Restore on exit"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "yes",
+              "labels": {
+                "he": "כן — להחזיר לקדמות",
+                "en": "Yes – restore"
+              }
+            },
+            {
+              "key": "no",
+              "labels": {
+                "he": "לא — יכול להישאר",
+                "en": "No – may remain"
+              }
+            },
+            {
+              "key": "tenant_choice",
+              "labels": {
+                "he": "לבחירת השוכר (ברירת המחדל בחוק)",
+                "en": "Tenant's choice"
+              }
+            },
+            {
+              "key": "decide_at_checkout",
+              "labels": {
+                "he": "ייקבע ב־Check-out",
+                "en": "Decide at check-out"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "cost_borne_by",
+          "type": "select",
+          "labels": {
+            "he": "העלות על",
+            "en": "Cost borne by"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "tenant",
+              "labels": {
+                "he": "שוכר",
+                "en": "Tenant"
+              }
+            },
+            {
+              "key": "landlord",
+              "labels": {
+                "he": "משכיר",
+                "en": "Landlord"
+              }
+            },
+            {
+              "key": "shared",
+              "labels": {
+                "he": "משותף",
+                "en": "Shared"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "completed_on",
+          "type": "date",
+          "labels": {
+            "he": "תאריך ביצוע",
+            "en": "Completed on"
+          },
+          "required": false,
+          "show_in_pdf": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_badge",
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "condition_note",
+      "labels": {
+        "he": "הערת מצב",
+        "en": "Condition note"
+      },
+      "plural": {
+        "he": "הערות מצב",
+        "en": "Condition notes"
+      },
+      "icon": "eye",
+      "color": "#F9A825",
+      "ref_prefix": "CN-",
+      "scope": [
+        "area"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {
+        "requires_photo": true,
+        "tracks_followup": false,
+        "carry_to_next_protocol": true
+      },
+      "fields": [
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "exact_location",
+          "type": "location",
+          "labels": {
+            "he": "מיקום מדויק",
+            "en": "Exact location"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "quick_chips_he": [
+            "קיר צפוני",
+            "קיר דרומי",
+            "קיר מזרחי",
+            "קיר מערבי",
+            "ליד החלון",
+            "ליד הדלת",
+            "תקרה",
+            "רצפה"
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "dimensions",
+          "type": "text",
+          "labels": {
+            "he": "מידות",
+            "en": "Size"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "help_text_he": "לדוגמה: 2 שבבים, 5 מ\"מ"
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card"
+        ],
+        "display": "list"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "inventory_item",
+      "labels": {
+        "he": "פריט מלאי",
+        "en": "Inventory item"
+      },
+      "plural": {
+        "he": "מלאי",
+        "en": "Inventory"
+      },
+      "icon": "sofa",
+      "color": "#37474F",
+      "ref_prefix": "INV-",
+      "scope": [
+        "area"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {
+        "requires_photo": false,
+        "carry_to_next_protocol": true,
+        "in_cover_summary": true
+      },
+      "fields": [
+        {
+          "key": "name",
+          "type": "text",
+          "labels": {
+            "he": "פריט",
+            "en": "Item"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "suggestions_source": "inventory_suggestions"
+        },
+        {
+          "key": "brand_model",
+          "type": "text",
+          "labels": {
+            "he": "יצרן / דגם",
+            "en": "Brand / Model"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "serial_no",
+          "type": "text",
+          "labels": {
+            "he": "מספר סידורי",
+            "en": "Serial no."
+          },
+          "required": false,
+          "show_in_pdf": true
+        },
+        {
+          "key": "qty",
+          "type": "number",
+          "labels": {
+            "he": "כמות",
+            "en": "Qty"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "default_value": 1,
+          "pdf_column": true
+        },
+        {
+          "key": "condition",
+          "type": "scale",
+          "labels": {
+            "he": "מצב",
+            "en": "Condition"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "scale_from_result_set": "tenant_condition",
+          "pdf_column": true
+        },
+        {
+          "key": "owner",
+          "type": "select",
+          "labels": {
+            "he": "בעלות",
+            "en": "Owner"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "landlord",
+              "labels": {
+                "he": "משכיר",
+                "en": "Landlord"
+              }
+            },
+            {
+              "key": "tenant",
+              "labels": {
+                "he": "שוכר",
+                "en": "Tenant"
+              }
+            },
+            {
+              "key": "previous_tenant",
+              "labels": {
+                "he": "שוכר קודם",
+                "en": "Previous tenant"
+              }
+            },
+            {
+              "key": "developer",
+              "labels": {
+                "he": "קבלן (לפי מפרט)",
+                "en": "Developer"
+              }
+            }
+          ],
+          "default_value": "landlord",
+          "pdf_column": true
+        },
+        {
+          "key": "manual_provided",
+          "type": "checkbox",
+          "labels": {
+            "he": "הוראות הפעלה נמסרו",
+            "en": "Manual provided"
+          },
+          "required": false,
+          "show_in_pdf": true
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card",
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "meter_reading",
+      "labels": {
+        "he": "קריאת מונה",
+        "en": "Meter reading"
+      },
+      "plural": {
+        "he": "קריאות מונים",
+        "en": "Meter readings"
+      },
+      "icon": "gauge",
+      "color": "#00838F",
+      "ref_prefix": "MTR-",
+      "scope": [
+        "protocol"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {
+        "requires_photo": true,
+        "blocks_signature_if_missing_photo": true
+      },
+      "fields": [
+        {
+          "key": "meter_type",
+          "type": "select",
+          "labels": {
+            "he": "סוג מונה",
+            "en": "Meter"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "electricity",
+              "labels": {
+                "he": "חשמל",
+                "en": "Electricity"
+              },
+              "unit": "kWh"
+            },
+            {
+              "key": "water",
+              "labels": {
+                "he": "מים",
+                "en": "Water"
+              },
+              "unit": "m³"
+            },
+            {
+              "key": "hot_water",
+              "labels": {
+                "he": "מים חמים",
+                "en": "Hot water"
+              },
+              "unit": "m³"
+            },
+            {
+              "key": "gas",
+              "labels": {
+                "he": "גז",
+                "en": "Gas"
+              },
+              "unit": "m³"
+            },
+            {
+              "key": "heating",
+              "labels": {
+                "he": "חימום",
+                "en": "Heating"
+              },
+              "unit": "units"
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "serial_no",
+          "type": "text",
+          "labels": {
+            "he": "מספר סידורי",
+            "en": "Serial no."
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "location",
+          "type": "text",
+          "labels": {
+            "he": "מיקום",
+            "en": "Location"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "reading",
+          "type": "number",
+          "labels": {
+            "he": "קריאה",
+            "en": "Reading"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "read_at",
+          "type": "datetime",
+          "labels": {
+            "he": "שעת קריאה",
+            "en": "Time"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "default_value": "now",
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table_with_thumb"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 1,
+        "max_photos": 3,
+        "allow_documents": false,
+        "photo_kinds": [
+          "closeup"
+        ],
+        "pdf_grid": {
+          "columns": 1,
+          "size": "S",
+          "aspect": "4:3",
+          "show_captions": false,
+          "max_in_body": 1
+        }
+      }
+    },
+    {
+      "key": "key_item",
+      "labels": {
+        "he": "מפתח / שלט / קוד",
+        "en": "Key / remote / code"
+      },
+      "plural": {
+        "he": "מפתחות ואמצעי גישה",
+        "en": "Keys, remotes & access"
+      },
+      "icon": "key",
+      "color": "#5D4037",
+      "ref_prefix": "KEY-",
+      "scope": [
+        "protocol"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {},
+      "fields": [
+        {
+          "key": "key_type",
+          "type": "select",
+          "labels": {
+            "he": "סוג",
+            "en": "Type"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "main_door",
+              "labels": {
+                "he": "דלת כניסה",
+                "en": "Entrance door keys"
+              }
+            },
+            {
+              "key": "service_door",
+              "labels": {
+                "he": "דלת שירות",
+                "en": "Service door key"
+              }
+            },
+            {
+              "key": "storage",
+              "labels": {
+                "he": "מחסן",
+                "en": "Storage key"
+              }
+            },
+            {
+              "key": "mailbox",
+              "labels": {
+                "he": "תיבת דואר",
+                "en": "Mailbox key"
+              }
+            },
+            {
+              "key": "parking_remote",
+              "labels": {
+                "he": "שלט חניה",
+                "en": "Parking remote"
+              }
+            },
+            {
+              "key": "gate_remote",
+              "labels": {
+                "he": "שלט שער",
+                "en": "Gate remote"
+              }
+            },
+            {
+              "key": "lobby_fob",
+              "labels": {
+                "he": "צ'יפ לובי",
+                "en": "Lobby fob"
+              }
+            },
+            {
+              "key": "code",
+              "labels": {
+                "he": "קוד",
+                "en": "Access code"
+              }
+            },
+            {
+              "key": "other",
+              "labels": {
+                "he": "אחר",
+                "en": "Other"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "qty",
+          "type": "number",
+          "labels": {
+            "he": "כמות",
+            "en": "Qty"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "default_value": 1,
+          "pdf_column": true
+        },
+        {
+          "key": "identifier",
+          "type": "text",
+          "labels": {
+            "he": "מזהה",
+            "en": "Identifier"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "mask_in_pdf_if": {
+            "key_type": "code"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "document_delivered",
+      "labels": {
+        "he": "מסמך שנמסר",
+        "en": "Document delivered"
+      },
+      "plural": {
+        "he": "מסמכים ותעודות אחריות",
+        "en": "Documents & warranty certificates"
+      },
+      "icon": "file-check",
+      "color": "#455A64",
+      "ref_prefix": "DOC-",
+      "scope": [
+        "protocol"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "delivered",
+            "labels": {
+              "he": "נמסר",
+              "en": "Delivered"
+            },
+            "color": "#2E7D32",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "to_follow",
+            "labels": {
+              "he": "יימסר בהמשך",
+              "en": "To follow"
+            },
+            "color": "#EF6C00",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "not_delivered",
+            "labels": {
+              "he": "לא נמסר",
+              "en": "Not delivered"
+            },
+            "color": "#C62828",
+            "is_final": false,
+            "is_initial": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "to_follow",
+            "to": "delivered",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          },
+          {
+            "from": "not_delivered",
+            "to": "delivered",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          },
+          {
+            "from": "to_follow",
+            "to": "not_delivered",
+            "roles": [
+              "admin",
+              "agent",
+              "contractor_rep",
+              "landlord"
+            ]
+          }
+        ]
+      },
+      "behavior": {},
+      "fields": [
+        {
+          "key": "doc_type",
+          "type": "select",
+          "labels": {
+            "he": "סוג מסמך",
+            "en": "Document"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "maintenance_instructions",
+              "labels": {
+                "he": "הוראות תחזוקה ושימוש (סעיף 2 לחוק המכר)",
+                "en": "Maintenance & use instructions"
+              }
+            },
+            {
+              "key": "warranty",
+              "labels": {
+                "he": "תעודת אחריות",
+                "en": "Warranty certificate"
+              }
+            },
+            {
+              "key": "mamad_cert",
+              "labels": {
+                "he": "תעודת אטימות ממ\"ד (ת\"י 4577)",
+                "en": "Mamad sealing certificate (IS 4577)"
+              }
+            },
+            {
+              "key": "electrical_cert",
+              "labels": {
+                "he": "אישור בודק חשמל",
+                "en": "Electrical installation certificate"
+              }
+            },
+            {
+              "key": "gas_cert",
+              "labels": {
+                "he": "אישור בדיקת גז",
+                "en": "Gas leak test certificate"
+              }
+            },
+            {
+              "key": "as_made",
+              "labels": {
+                "he": "תוכניות AS-MADE",
+                "en": "As-made plans"
+              }
+            },
+            {
+              "key": "form4",
+              "labels": {
+                "he": "טופס 4",
+                "en": "Form 4"
+              }
+            },
+            {
+              "key": "manual",
+              "labels": {
+                "he": "הוראות הפעלה למכשיר",
+                "en": "Appliance manual"
+              }
+            },
+            {
+              "key": "other",
+              "labels": {
+                "he": "אחר",
+                "en": "Other"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "supplier",
+          "type": "text",
+          "labels": {
+            "he": "ספק",
+            "en": "Supplier"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "format",
+          "type": "select",
+          "labels": {
+            "he": "פורמט",
+            "en": "Format"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "paper",
+              "labels": {
+                "he": "נייר",
+                "en": "Paper"
+              }
+            },
+            {
+              "key": "digital",
+              "labels": {
+                "he": "דיגיטלי",
+                "en": "Digital"
+              }
+            },
+            {
+              "key": "both",
+              "labels": {
+                "he": "שניהם",
+                "en": "Paper + digital"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "warranty_until",
+          "type": "date",
+          "labels": {
+            "he": "אחריות עד",
+            "en": "Warranty until"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "file",
+          "type": "file",
+          "labels": {
+            "he": "קובץ",
+            "en": "File"
+          },
+          "required": false,
+          "show_in_pdf": false,
+          "merge_into_pdf_option": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "upgrade_check",
+      "labels": {
+        "he": "בדיקת שינוי דיירים",
+        "en": "Buyer upgrade check"
+      },
+      "plural": {
+        "he": "שינויי דיירים",
+        "en": "Buyer upgrades verification"
+      },
+      "icon": "clipboard-check",
+      "color": "#3949AB",
+      "ref_prefix": "UPG-",
+      "scope": [
+        "protocol",
+        "area"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "as_agreed",
+            "labels": {
+              "he": "בוצע כמוסכם",
+              "en": "Done as agreed"
+            },
+            "color": "#2E7D32",
+            "is_final": false,
+            "is_initial": true
+          },
+          {
+            "key": "partial",
+            "labels": {
+              "he": "בוצע חלקית",
+              "en": "Partially done"
+            },
+            "color": "#EF6C00",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "not_done",
+            "labels": {
+              "he": "לא בוצע",
+              "en": "Not done"
+            },
+            "color": "#C62828",
+            "is_final": false,
+            "is_initial": false
+          },
+          {
+            "key": "changed",
+            "labels": {
+              "he": "שונה",
+              "en": "Changed"
+            },
+            "color": "#6A1B9A",
+            "is_final": false,
+            "is_initial": false
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {},
+      "fields": [
+        {
+          "key": "item",
+          "type": "text",
+          "labels": {
+            "he": "פריט לפי נספח",
+            "en": "Item (per annex)"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "notes",
+          "type": "textarea",
+          "labels": {
+            "he": "הערות",
+            "en": "Notes"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "disclosed_defect",
+      "labels": {
+        "he": "פגם שגולה ע\"י המשכיר",
+        "en": "Disclosed defect"
+      },
+      "plural": {
+        "he": "פגמים שגולו ע\"י המשכיר",
+        "en": "Landlord's disclosed defects"
+      },
+      "icon": "info",
+      "color": "#8D6E63",
+      "ref_prefix": "DD-",
+      "scope": [
+        "protocol",
+        "area"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {},
+      "fields": [
+        {
+          "key": "description",
+          "type": "textarea",
+          "labels": {
+            "he": "תיאור עובדתי",
+            "en": "Description"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true,
+          "help_text_he": "מה נראה בפועל, לא מה צריך לעשות. לדוגמה: סדק אנכי באורך כ־30 ס\"מ"
+        },
+        {
+          "key": "landlord_action",
+          "type": "select",
+          "labels": {
+            "he": "פעולת המשכיר",
+            "en": "Landlord action"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "options": [
+            {
+              "key": "will_fix",
+              "labels": {
+                "he": "יתוקן",
+                "en": "Will fix"
+              }
+            },
+            {
+              "key": "as_is",
+              "labels": {
+                "he": "נמסר כמות שהוא",
+                "en": "As-is"
+              }
+            },
+            {
+              "key": "disclosed_only",
+              "labels": {
+                "he": "גילוי בלבד",
+                "en": "Disclosed — no action"
+              }
+            }
+          ],
+          "pdf_column": true
+        },
+        {
+          "key": "fix_by",
+          "type": "date",
+          "labels": {
+            "he": "יתוקן עד",
+            "en": "Fix by"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "visible_if": {
+            "landlord_action": "will_fix"
+          },
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "summary_section"
+        ],
+        "display": "table"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    },
+    {
+      "key": "note",
+      "labels": {
+        "he": "הערה",
+        "en": "Note"
+      },
+      "plural": {
+        "he": "הערות",
+        "en": "Notes"
+      },
+      "icon": "sticky-note",
+      "color": "#78909C",
+      "ref_prefix": "N-",
+      "scope": [
+        "area",
+        "protocol"
+      ],
+      "workflow": {
+        "states": [
+          {
+            "key": "recorded",
+            "labels": {
+              "he": "נרשם",
+              "en": "Recorded"
+            },
+            "color": "#607D8B",
+            "is_final": true,
+            "is_initial": true
+          }
+        ],
+        "transitions": []
+      },
+      "behavior": {},
+      "fields": [
+        {
+          "key": "text",
+          "type": "textarea",
+          "labels": {
+            "he": "הערה",
+            "en": "Note"
+          },
+          "required": true,
+          "show_in_pdf": true,
+          "pdf_column": true
+        },
+        {
+          "key": "author_party",
+          "type": "party",
+          "labels": {
+            "he": "נכתב ע\"י",
+            "en": "By"
+          },
+          "required": false,
+          "show_in_pdf": true,
+          "pdf_column": true
+        }
+      ],
+      "pdf": {
+        "show": true,
+        "placement": [
+          "area_card"
+        ],
+        "display": "list"
+      },
+      "attachments": {
+        "enabled": true,
+        "min_photos": 0,
+        "max_photos": 20,
+        "allow_documents": true,
+        "photo_kinds": [
+          "wide",
+          "closeup",
+          "before",
+          "after",
+          "label",
+          "other"
+        ],
+        "pdf_grid": {
+          "columns": 3,
+          "size": "M",
+          "aspect": "4:3",
+          "show_captions": true,
+          "max_in_body": 6
+        }
+      }
+    }
+  ]
+}

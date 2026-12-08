@@ -1,7 +1,7 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { Suspense, lazy, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, FileSignature, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
 import { store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
@@ -11,6 +11,8 @@ import { AddButton, useCrud } from '../../ui/crud';
 import { Badge, Card, CardHead, DotNum, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, TabBody, Toggle, easeOut } from '../../ui/kit';
 import { TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
+const HandoverLazy = lazy(() => import('./handover/Protocol').then((m) => ({ default: m.HandoverTab })));
+const HandoverTab = ({ p }: { p: Rec }) => <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="טוען" />}><HandoverLazy p={p} /></Suspense>;
 
 const TONE = 'var(--tone-invest)';
 const STATUS_KIND: Record<string, 'pos' | 'warn' | 'info' | 'none'> = { 'מושכר': 'pos', 'פנוי': 'warn', 'בשיפוץ': 'info', 'בהליך מכירה': 'none' };
@@ -92,6 +94,7 @@ const PTABS = [
   { value: 'lease', label: 'שוכר וחוזה', icon: FileSignature },
   { value: 'payments', label: 'תשלומים', icon: Wallet },
   { value: 'tasks', label: 'משימות', icon: ListChecks },
+  { value: 'handover', label: 'מסירות', icon: ClipboardCheck },
   { value: 'photos', label: 'תמונות', icon: Images },
 ] as const;
 type PTab = (typeof PTABS)[number]['value'];
@@ -103,9 +106,10 @@ export function Property() {
   const crud = useCrud('properties');
   const tasks = useCollection('prop_tasks', (t) => t.property_id === propId && !t.done, [propId]);
   const photos = useCollection('photos', (t) => t.property_id === propId, [propId]);
+  const handovers = useCollection('ho_protocols', (t) => t.property_id === propId && !t.locked_at, [propId]);
 
   if (!p) return <><PageHead title="הנכס לא נמצא" /><Link className="btn btn-soft" to="/invest"><ArrowRight size={16} />חזרה לנכסים</Link></>;
-  const View = { details: Details, lease: LeaseTab, payments: Payments, tasks: PropTasks, photos: Photos }[tab as PTab] ?? Details;
+  const View = { details: Details, lease: LeaseTab, payments: Payments, tasks: PropTasks, handover: HandoverTab, photos: Photos }[tab as PTab] ?? Details;
 
   return (
     <>
@@ -114,7 +118,7 @@ export function Property() {
         <Badge kind={STATUS_KIND[p.status] ?? 'none'}>{p.status}</Badge>
         <button className="btn btn-ghost" onClick={() => crud.openEdit(p)}><Pencil size={15} />עריכה</button>
       </PageHead>
-      <div className="subnav"><PillTabs id="prop" items={PTABS.map((t) => ({ ...t, count: t.value === 'tasks' ? tasks.length : t.value === 'photos' ? photos.length : undefined }))} value={tab as PTab} onChange={(v) => nav(`/invest/${p.id}${v === 'details' ? '' : '/' + v}`)} /></div>
+      <div className="subnav"><PillTabs id="prop" items={PTABS.map((t) => ({ ...t, count: t.value === 'tasks' ? tasks.length : t.value === 'photos' ? photos.length : t.value === 'handover' && handovers.length ? handovers.length : undefined }))} value={tab as PTab} onChange={(v) => nav(`/invest/${p.id}${v === 'details' ? '' : '/' + v}`)} /></div>
       <TabBody id={tab}><View p={p} /></TabBody>
       {crud.sheet}
     </>

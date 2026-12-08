@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, type ComponentType } from 'react';
+import { Suspense, lazy, useEffect, useRef, type ComponentType } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { initPwa } from './lib/pwa';
 import { MotionConfig } from 'motion/react';
@@ -19,6 +19,9 @@ const MarketingArea = page(() => import('./pages/marketing/MarketingArea'), 'Mar
 const InvestArea = page(() => import('./pages/invest/InvestArea'), 'InvestArea');
 const AlertRules = page(() => import('./pages/invest/InvestArea'), 'AlertRules');
 const Property = page(() => import('./pages/invest/InvestArea'), 'Property');
+const ProtocolPage = page(() => import('./pages/invest/handover/Protocol'), 'ProtocolPage');
+const ProtocolReport = page(() => import('./pages/invest/handover/Report'), 'ProtocolReport');
+const TemplatesPage = page(() => import('./pages/invest/handover/Templates'), 'TemplatesPage');
 const SettingsPage = page(() => import('./pages/Tools'), 'SettingsPage');
 const Status = page(() => import('./pages/Tools'), 'Status');
 const Team = page(() => import('./pages/Tools'), 'Team');
@@ -50,6 +53,7 @@ function Gate() {
 
   return (
     <Routes>
+      <Route path="report/protocol/:pid" element={<Suspense fallback={<Splash />}><ProtocolReport /></Suspense>} />
       <Route element={<AppShell />}>
         <Route index element={<Overview />} />
         <Route path="home/:tab?" element={<HomeArea />} />
@@ -58,6 +62,8 @@ function Gate() {
         <Route path="business/:bizId?/:tab?" element={<BusinessArea />} />
         <Route path="invest" element={<InvestArea />} />
         <Route path="invest/alerts" element={<AlertRules />} />
+        <Route path="invest/handover/templates/:key?" element={<TemplatesPage />} />
+        <Route path="invest/:propId/protocol/:pid/:view?/:sub?" element={<ProtocolPage />} />
         <Route path="invest/:propId/:tab?" element={<Property />} />
         <Route path="marketing/:tab?/:siteId?" element={<MarketingArea />} />
         <Route path="planner/:view?" element={<Planner />} />
