@@ -1,4 +1,5 @@
 import { ReceiptThumb } from '../ui/receipt';
+import { useFileDrop } from '../ui/drop';
 import { useEffect, useRef, useState, type FormEvent, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -535,6 +536,7 @@ function ProfileCard() {
     } catch (e) { toast((e as Error).message || 'השמירה נכשלה'); } finally { setBusy(false); }
   };
 
+  const photoDrop = useFileDrop((fl) => void pick(fl[0]));
   return (
     <Card className="lg-12">
       <CardHead title="הפרופיל שלי" sub="השם, המייל והתמונה שרואים אחרים בדשבורד" />
@@ -542,7 +544,7 @@ function ProfileCard() {
         <span className="avatar" style={{ width: 72, height: 72, fontSize: 26, overflow: 'hidden' }}>
           {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (name || '?').slice(0, 1)}
         </span>
-        <div className="row wrap" style={{ gap: 8 }}>
+        <div className={`row wrap${photoDrop.over ? ' drop-over' : ''}`} style={{ gap: 8, borderRadius: 16 }} {...photoDrop.bind}>
           <label className="btn btn-soft btn-sm" style={{ cursor: 'pointer' }}>
             <ScanLine size={15} />העלאת תמונה
             <input type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />

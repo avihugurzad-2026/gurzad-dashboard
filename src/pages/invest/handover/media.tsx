@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useFileDrop } from '../../../ui/drop';
 import { AnimatePresence, motion } from 'motion/react';
 import { Camera, ChevronLeft, ChevronRight, FileText, ImagePlus, Paperclip, Star, Trash2, X, Eraser } from 'lucide-react';
 import { propertyFileUrl, store, uploadPropertyFile } from '../../../data/store';
@@ -74,8 +75,9 @@ export function AttachmentStrip({ p, owner, ownerId, fieldKey, photoKind, label,
     }
   };
 
+  const drop = useFileDrop((fl) => { if (!readOnly) void add(fl); });
   return (
-    <div className={`ho-strip ${compact ? 'compact' : ''}`}>
+    <div className={`ho-strip ${compact ? 'compact' : ''}${drop.over && !readOnly ? ' drop-over' : ''}`} {...(readOnly ? {} : drop.bind)}>
       {label && <div className="ho-strip-label">{label}{list.length ? <span className="muted"> · {list.length}</span> : null}</div>}
       <div className="ho-strip-row">
         {!readOnly && <>

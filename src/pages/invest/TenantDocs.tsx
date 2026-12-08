@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './tenant-docs.css';
 import { Camera, Check, CloudUpload, Download, ExternalLink, FileText, HardDrive, ImagePlus, Lock, Paperclip, Sparkles, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -127,6 +127,13 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
     setSyncing(false);
   };
 
+  const [overKind, setOverKind] = useState<string | null>(null);
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  const dropProps = (k: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (overKind !== k) setOverKind(k); },
+    onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOverKind((o) => (o === k ? null : o)); },
+    onDrop: (e: React.DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); setOverKind(null); target.current = k; void add(e.dataTransfer.files); },
+  });
   const add = async (files: FileList | null) => {
     const k = target.current;
     if (!files?.length) return;
@@ -172,7 +179,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
             {DOC_KINDS.filter((k) => k.group === g).map((k) => {
               const list = byKind(k.key);
               return (
-                <div key={k.key} className={`td-tile${list.length ? ' has' : ''}`}>
+                <div key={k.key} className={`td-tile${list.length ? ' has' : ''}${overKind === k.key ? ' drop-over' : ''}`} {...dropProps(k.key)}>
                   <button type="button" className="td-head" onClick={() => setKind(k.key)}>
                     <span className="td-ok" aria-hidden>{list.length ? <Check size={13} /> : null}</span>
                     <span className="td-name">{k.label}{k.need && !list.length && <span className="td-need">חובה</span>}{k.hint && <small>{k.hint}</small>}</span>
