@@ -26,3 +26,5 @@
 .pf-group { margin-top: 10px; }
 .pf-img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
 .pf-icon { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--surface); flex-shrink: 0; }
+.lt-tap { width: 100%; text-align: start; cursor: pointer; transition: background-color var(--t-fast) ease; }
+.lt-tap:hover { background: color-mix(in srgb, var(--ink) 5%, var(--surface-2)); }
