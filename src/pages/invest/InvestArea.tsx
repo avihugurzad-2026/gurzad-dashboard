@@ -11,6 +11,7 @@ import { AddButton, useCrud } from '../../ui/crud';
 import { Badge, Card, CardHead, DotNum, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, TabBody, Toggle, easeOut } from '../../ui/kit';
 import { TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
+import { TenantDocs } from './TenantDocs';
 const HandoverLazy = lazy(() => import('./handover/Protocol').then((m) => ({ default: m.HandoverTab })));
 const HandoverTab = ({ p }: { p: Rec }) => <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="טוען" />}><HandoverLazy p={p} /></Suspense>;
 
@@ -194,7 +195,8 @@ function LeaseTab({ p }: { p: Rec }) {
   const leases = useCollection('leases', (t) => t.property_id === p.id, [p.id]);
   const tCrud = useCrud('tenants', { property_id: p.id });
   const lCrud = useCrud('leases', { property_id: p.id });
-  const t = tenants[0];
+  const [ti, setTi] = useState(0);
+  const t = tenants[Math.min(ti, Math.max(0, tenants.length - 1))];
   const sorted = [...leases].sort((a, b) => b.end.localeCompare(a.end));
   const cur = sorted[0];
   const total = cur ? Math.max(1, daysUntil(cur.end) - daysUntil(cur.start)) : 1;
@@ -203,7 +205,8 @@ function LeaseTab({ p }: { p: Rec }) {
   return (
     <Stagger>
       <Card className="lg-5 md-12" style={{ alignSelf: 'start' }}>
-        <CardHead title="פרטי השוכר">{t ? <button className="btn btn-soft btn-sm" onClick={() => tCrud.openEdit(t)}><Pencil size={14} />עריכה</button> : <AddButton small label="שוכר" onClick={() => tCrud.openNew()} />}</CardHead>
+        <CardHead title={tenants.length > 1 ? 'השוכרים' : 'פרטי השוכר'}><span className="row" style={{ gap: 6 }}>{t && <button className="btn btn-soft btn-sm" onClick={() => tCrud.openEdit(t)}><Pencil size={14} />עריכה</button>}<AddButton small label={t ? 'שוכר נוסף' : 'שוכר'} onClick={() => tCrud.openNew()} /></span></CardHead>
+        {tenants.length > 1 && <div className="chips" style={{ marginBottom: 14 }}>{tenants.map((x, i) => <button key={x.id} className="chip" aria-pressed={x.id === t?.id} onClick={() => setTi(i)}>{x.name}</button>)}</div>}
         {!t ? <Empty icon={UserRound} title="אין שוכר" text="הנכס מסומן בלי שוכר פעיל." /> : (
           <>
             <div className="row" style={{ marginBottom: 16 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{t.name.slice(0, 1)}</span><div><b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b><div className="meta">בנכס מאז {longDate(t.since)}</div></div></div>
@@ -212,7 +215,7 @@ function LeaseTab({ p }: { p: Rec }) {
               {t.phone && <a className="chip" href={`https://wa.me/972${t.phone.replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} />וואטסאפ</a>}
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
             </div>
-            <dl className="kv"><dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
+            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
           </>
         )}
       </Card>
@@ -235,6 +238,7 @@ function LeaseTab({ p }: { p: Rec }) {
           </>
         )}
       </Card>
+      {t && <TenantDocs p={p} t={t} />}
       {tCrud.sheet}{lCrud.sheet}
     </Stagger>
   );

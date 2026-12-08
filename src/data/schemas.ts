@@ -171,6 +171,8 @@ export const SCHEMAS: Partial<Record<Collection, { title: string; singular: stri
       { key: 'name', label: 'שם', type: 'text', required: true },
       { key: 'phone', label: 'טלפון', type: 'tel', half: true },
       { key: 'email', label: 'מייל', type: 'email', half: true },
+      { key: 'id_number', label: 'מספר ת״ז', type: 'text', half: true },
+      { key: 'birth_date', label: 'תאריך לידה', type: 'date', half: true },
       { key: 'since', label: 'גר בנכס מאז', type: 'date', half: true },
       { key: 'pay_method', label: 'אמצעי תשלום', type: 'select', options: ['העברה בנקאית', 'צ׳קים', 'הוראת קבע', 'מזומן'], default: 'העברה בנקאית', half: true },
       { key: 'note', label: 'הערות', type: 'textarea' },
