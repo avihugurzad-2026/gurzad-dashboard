@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { Fingerprint, KeyRound, Lock, LogOut, Mail, ShieldCheck, Smartphone, Trash2, Unlock } from 'lucide-react';
 import { DEMO } from '../lib/config';
 import { supabase } from '../lib/supabase';
-import { clock, shortDate } from '../lib/format';
+import { clock, iso, shortDate } from '../lib/format';
 import {
   addPasskey, enableTotp, localPasskeys, lockNow, passkeyError, passkeysSupported, removeFactor, requireStepUp, signOutEverywhere, startTotp,
   useSecurity, type Factor,
@@ -21,6 +21,8 @@ type LogRow = { id: string; event: string; ok: boolean; created_at: string; user
 
 /** A rough device name from the browser string, enough to recognise "that was me". */
 const device = (ua = '') => /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'דפדפן';
+/** Timestamps (created_at…) → the local calendar day that shortDate expects; a full timestamp there is an Invalid Date and throws. */
+const day = (ts?: string | null) => (ts ? shortDate(iso(new Date(ts))) : '—');
 const defaultPasskeyName = () => { const d = device(navigator.userAgent); return d === 'iPhone' || d === 'iPad' ? `Face ID · ${d}` : d === 'Mac' ? 'Touch ID · Mac' : `מפתח גישה · ${d}`; };
 
 export function SecurityCard() {
@@ -84,7 +86,7 @@ export function SecurityCard() {
             <span className="li-icon">{f.kind === 'passkey' ? <Fingerprint size={18} /> : <Smartphone size={18} />}</span>
             <div className="li-main">
               <div className="li-title">{f.label || (f.kind === 'passkey' ? 'מפתח גישה' : 'אפליקציית אימות')}</div>
-              <div className="li-meta">{f.kind === 'passkey' ? `Face ID / Touch ID${f.rp_id && f.rp_id !== location.hostname ? ` · ${f.rp_id}` : ''}` : 'Google Authenticator או דומה'} · נוסף {shortDate(f.created_at)}{f.last_used_at ? ` · שימוש אחרון ${shortDate(f.last_used_at)}` : ''}</div>
+              <div className="li-meta">{f.kind === 'passkey' ? `Face ID / Touch ID${f.rp_id && f.rp_id !== location.hostname ? ` · ${f.rp_id}` : ''}` : 'Google Authenticator או דומה'} · נוסף {day(f.created_at)}{f.last_used_at ? ` · שימוש אחרון ${day(f.last_used_at)}` : ''}</div>
             </div>
             <div className="li-end"><button className="icon-btn bare" aria-label={`הסרת ${f.label}`} disabled={busy === f.id} onClick={() => void onRemove(f)}><Trash2 size={15} /></button></div>
           </div>
@@ -106,7 +108,7 @@ export function SecurityCard() {
             {log.map((r) => (
               <div key={r.id} className="li" style={{ paddingBlock: 8 }}>
                 <div className="li-main"><div className="li-title" style={{ fontSize: 14 }}>{EVENT_LABEL[r.event] ?? r.event}{!r.ok && <span className="neg"> · נכשל</span>}</div>
-                  <div className="li-meta">{shortDate(r.created_at)} {clock(r.created_at)} · {device(r.user_agent)}{r.ip ? <> · <bdi className="ltr">{r.ip}</bdi></> : null}</div></div>
+                  <div className="li-meta">{day(r.created_at)} {clock(r.created_at)} · {device(r.user_agent)}{r.ip ? <> · <bdi className="ltr">{r.ip}</bdi></> : null}</div></div>
               </div>
             ))}
           </div>
