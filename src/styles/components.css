@@ -616,3 +616,5 @@ a.li:active, button.li:active { transform: scale(.985); }
 .kpi { container-type: inline-size; min-width: 0; }
 .kpi .kpi-value.long { font-size: min(var(--fs-num, 32px), 13.5cqi); }
 @media (max-width: 767px) { .grid > .sm-6 .kpi .kpi-value.long { font-size: min(23px, 13.5cqi); } }
+/* drag-and-drop target highlight (useFileDrop) */
+.drop-over { outline: 2px dashed var(--tone-invest, var(--ink-3)); outline-offset: 2px; background: color-mix(in srgb, var(--tone-invest, #888) 8%, transparent) !important; }
