@@ -3,7 +3,8 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticatorTransportFuture,
 } from '@simplewebauthn/server';
-import { handler, HttpError, requireMember, sbAdmin } from './_lib/server.js';
+import { handler, HttpError, requireMember, sbAdmin, securityPolicy } from './_lib/server.js';
+import { PROTECT_ITEMS } from '../shared/protect.js';
 import {
   checkTotp, elevate, elevatedUntil, hmac, logEvent, newTotpSecret, otpauthUri, relyingParty, requireElevated, seal, throttle,
   tokenClaims, unseal,
@@ -19,6 +20,7 @@ import { isAllowed } from './auth/send-otp.js';
 //   totp-setup / totp-enable    → add an authenticator app      (needs a verified session)
 //   passkey-reg-options / passkey-reg-verify → add a passkey     (needs a verified session)
 //   factor-remove { id }        → (needs a verified session)
+//   policy-set { locked[], mask_amounts } → what needs verification (owner + verified session)
 //   lock                        → end the verified period now
 //   signout-all                 → sign this account out on every device
 //   login-options / login-verify → sign in with a passkey, no email code (public)
@@ -101,7 +103,7 @@ export default handler(async (req, res) => {
 
   if (action === 'status') {
     const until = aal === 'aal2' ? new Date(Date.now() + 3600e3).toISOString() : await elevatedUntil(uid, session_id);
-    res.json({ elevated_until: until, factors: (await factorsOf(uid)).map(publicFactor) });
+    res.json({ elevated_until: until, factors: (await factorsOf(uid)).map(publicFactor), policy: await securityPolicy(me.workspaceId), role: me.role });
     return;
   }
   if (action === 'lock') {
@@ -256,6 +258,20 @@ export default handler(async (req, res) => {
     if (error) throw new HttpError(400, 'המפתח כבר שמור');
     await logEvent(req, uid, 'factor-added', true, { kind: 'passkey', factor: f.id });
     res.json({ factor: publicFactor(f) });
+    return;
+  }
+  if (action === 'policy-set') {
+    if (me.role !== 'owner') throw new HttpError(403, 'רק הבעלים קובע מה מוגן');
+    const known = new Set(PROTECT_ITEMS.flatMap((i) => i.collections));
+    const locked = [...new Set((Array.isArray(b.locked) ? b.locked : []).map(String))].filter((c) => known.has(c)).sort();
+    const mask_amounts = !!b.mask_amounts;
+    const before = await securityPolicy(me.workspaceId);
+    const { error } = await sbAdmin().from('gd_security_policy').upsert({ workspace_id: me.workspaceId, locked, mask_amounts, updated_at: new Date().toISOString(), updated_by: uid });
+    if (error) throw error;
+    await logEvent(req, uid, 'policy-change', true, {
+      added: locked.filter((c) => !before.locked.includes(c)), removed: before.locked.filter((c) => !locked.includes(c)), mask_amounts,
+    });
+    res.json({ policy: { locked, mask_amounts } });
     return;
   }
   if (action === 'factor-remove') {

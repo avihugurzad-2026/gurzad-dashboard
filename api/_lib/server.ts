@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { AgentData, Row } from '../../shared/agent.js';
+import { DEFAULT_POLICY, lockedCollections, type SecurityPolicy } from '../../shared/protect.js';
 
 /** Env value, trimmed and without wrapping quotes (values pasted into Vercel often carry them). */
 export const env = (k: string) => (process.env[k] || '').trim().replace(/^(['"])(.*)\1$/, '$2');
@@ -49,26 +50,32 @@ export function handler(fn: (req: VercelRequest, res: VercelResponse) => Promise
 }
 
 /** Agent data access for one workspace, backed by the `records` table (service role — scoped by workspace id here). */
-/** Tenant ID data and document files: never handed to the AI agents (WhatsApp / in-app chat), whatever they are asked. */
-export const SENSITIVE_COLLECTIONS = new Set(['tenant_docs', 'tenant_private']);
+/** Collections the owner put behind the second verification (Settings → הגדרות אבטחה): never handed to the AI agents
+ *  (WhatsApp / in-app chat), whatever they are asked. No policy row = tenant ID data and documents, as before. */
+export async function securityPolicy(workspaceId: string): Promise<SecurityPolicy> {
+  const { data } = await sbAdmin().from('gd_security_policy').select('locked, mask_amounts').eq('workspace_id', workspaceId).maybeSingle();
+  return data ? { locked: (data.locked as string[]) ?? [], mask_amounts: !!data.mask_amounts } : { locked: lockedCollections(DEFAULT_POLICY.locked), mask_amounts: false };
+}
 
 export function recordsData(workspaceId: string): AgentData {
   const sb = sbAdmin();
-  const guard = (c: string) => { if (SENSITIVE_COLLECTIONS.has(c)) throw new HttpError(403, 'מידע מוגן'); };
+  let lockedP: Promise<Set<string>> | null = null;
+  const locked = () => (lockedP ??= securityPolicy(workspaceId).then((p) => new Set(p.locked), () => new Set(lockedCollections(DEFAULT_POLICY.locked))));
+  const guard = async (c: string) => { if ((await locked()).has(c)) throw new HttpError(403, 'מידע מוגן'); };
   return {
     async all(collection) {
-      if (SENSITIVE_COLLECTIONS.has(collection)) return [];
+      if ((await locked()).has(collection)) return [];
       const { data, error } = await sb.from('gd_records').select('id, data').eq('workspace_id', workspaceId).eq('collection', collection).limit(5000);
       if (error) throw error;
       return (data ?? []).map((r) => ({ ...(r.data as object), id: r.id })) as Row[];
     },
     async add(collection, data) {
-      guard(collection);
+      await guard(collection);
       const { error } = await sb.from('gd_records').insert({ id: crypto.randomUUID(), workspace_id: workspaceId, collection, data });
       if (error) throw error;
     },
     async update(collection, id, patch) {
-      guard(collection);
+      await guard(collection);
       const { data: cur } = await sb.from('gd_records').select('data').eq('id', id).eq('workspace_id', workspaceId).eq('collection', collection).single();
       if (!cur) throw new HttpError(404, 'לא נמצא');
       const { error } = await sb.from('gd_records').update({ data: { ...(cur.data as object), ...patch } }).eq('id', id).eq('workspace_id', workspaceId).eq('collection', collection);
