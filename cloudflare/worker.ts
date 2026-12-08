@@ -13,6 +13,7 @@ import health from '../api/health';
 import integrations from '../api/integrations';
 import invite from '../api/invite';
 import marketing from '../api/marketing';
+import mfa from '../api/mfa';
 import notify from '../api/notify';
 import push from '../api/push';
 import statusCheck from '../api/status-check';
@@ -35,7 +36,7 @@ interface Env {
 }
 
 const ROUTES: Record<string, (req: any, res: any) => unknown> = {
-  google, health, integrations, invite, marketing, notify, push,
+  google, health, integrations, invite, marketing, mfa, notify, push,
   'status-check': statusCheck, t, tenant, 'whatsapp-webhook': whatsappWebhook,
   'auth/send-otp': sendOtp, 'auth/verify-otp': verifyOtp,
 };
@@ -63,9 +64,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
-  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
-  'Content-Security-Policy-Report-Only': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://*.supabase.co; frame-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests",
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
 };
 
 function withHeaders(r: Response, path: string) {

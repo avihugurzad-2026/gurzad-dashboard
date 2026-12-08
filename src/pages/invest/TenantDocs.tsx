@@ -8,6 +8,7 @@ import type { Rec } from '../../data/types';
 import { removeTenantFile, store, tenantDocUrl, uploadTenantDoc, useCollection } from '../../data/store';
 import { shortDate, today } from '../../lib/format';
 import { Card, CardHead } from '../../ui/kit';
+import { Protected } from '../../ui/StepUp';
 import { Sheet, useToast } from '../../ui/overlay';
 
 /** The documents a landlord usually collects from a tenant. `need` marks the ones counted as the basic file. */
@@ -87,7 +88,27 @@ function DocThumb({ d, onClick }: { d: Rec; onClick: () => void }) {
 
 /** One tenant's private document file: ID, income, guarantors, securities. Visible to the owner only. */
 /** Without `t`: the property's own file (guarantees, checks, guarantors, signed lease). With `t`: that tenant's ID, income and other papers. */
-export function TenantDocs({ p, t, lease, className = 'lg-7 md-12' }: { p: Rec; t?: Rec; lease?: Rec; className?: string }) {
+type DocsProps = { p: Rec; t?: Rec; lease?: Rec; className?: string };
+export function TenantDocs(props: DocsProps) {
+  const { t, className = 'lg-7 md-12' } = props;
+  return (
+    <Protected className={className} title={t ? `ת״ז ומסמכים · ${t.name}` : 'בטחונות וערבויות של הנכס'}
+      text={t ? 'צילומי הת״ז, הספח ומסמכי השוכר רגישים. כדי לראות אותם צריך לאמת שזה אתה.' : 'הצ׳קים, הערבויות ושטרי החוב רגישים. כדי לראות אותם צריך לאמת שזה אתה.'}>
+      <TenantDocsInner {...props} />
+    </Protected>
+  );
+}
+
+/** The tenant's protected details (ID number, birth date, what was read from the ID). */
+export const usePrivate = (tenantId?: string) => useCollection('tenant_private', (d) => d.tenant_id === tenantId, [tenantId])[0];
+export function savePrivate(p: Rec, t: Rec, patch: Record<string, any>) {
+  const cur = store.all('tenant_private').find((d) => d.tenant_id === t.id);
+  if (cur) store.update('tenant_private', cur.id, patch);
+  else store.add('tenant_private', { tenant_id: t.id, property_id: p.id, ...patch });
+}
+
+function TenantDocsInner({ p, t, lease, className = 'lg-7 md-12' }: DocsProps) {
+  const priv = usePrivate(t?.id);
   const scope = t ? 'tenant' : 'property';
   const docs = useCollection('tenant_docs', (d) => (t ? d.tenant_id === t.id && !isPropertyDoc(d) : d.property_id === p.id && isPropertyDoc(d)), [p.id, t?.id]);
   const kinds = DOC_KINDS.filter((k) => (scope === 'property' ? PROPERTY_KINDS.has(k.key) || k.key === 'other' : !PROPERTY_KINDS.has(k.key)));
@@ -111,15 +132,14 @@ export function TenantDocs({ p, t, lease, className = 'lg-7 md-12' }: { p: Rec; 
       setScan({ busy: false, fields: r.fields });
     } catch (e: any) { setScan(null); toast(e?.message || 'הקריאה נכשלה. נסה שוב.'); }
   };
-  const saveId = (f: IdFields) => {
+  const saveId = ({ manual, ...f }: IdFields) => {
     const name = [f.first_name, f.last_name].filter(Boolean).join(' ').trim() || f.full_name;
-    const patch: Record<string, any> = { id_details: { ...f, read_at: new Date().toISOString() } };
-    if (name) patch.name = name;
+    const patch: Record<string, any> = { id_details: { ...f, ...(manual ? { edited_at: new Date().toISOString() } : { read_at: new Date().toISOString() }) } };
     if (f.id_number) patch.id_number = String(f.id_number).replace(/\D/g, '');
     if (f.birth_date) patch.birth_date = f.birth_date;
-    if (t) store.update('tenants', t.id, patch);
+    if (t) { savePrivate(p, t, patch); if (name && name !== t.name) store.update('tenants', t.id, { name }); }
     setScan(null);
-    toast('פרטי השוכר עודכנו מהתעודה');
+    toast(manual ? 'פרטי הת״ז נשמרו' : 'פרטי השוכר עודכנו מהתעודה');
   };
   const [syncing, setSyncing] = useState(false);
   const inDrive = docs.filter((d) => d.drive_id).length;
@@ -193,7 +213,8 @@ export function TenantDocs({ p, t, lease, className = 'lg-7 md-12' }: { p: Rec; 
                     {list.length > 0 && <span className="td-count">{list.length}</span>}
                   </button>
                   {list.length > 0 && <div className="td-thumbs">{list.slice(0, 4).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>}
-                  {t && k.key === 'id' && list.length > 0 && <button type="button" className="btn btn-primary btn-sm td-scan" disabled={scan?.busy} onClick={() => void readId()}><Sparkles size={14} />{scan?.busy ? 'קורא את התעודה…' : t?.id_details ? 'קריאה מחדש של הפרטים' : 'חילוץ פרטים מהתעודה'}</button>}
+                  {t && k.key === 'id' && list.length > 0 && <button type="button" className="btn btn-primary btn-sm td-scan" disabled={scan?.busy} onClick={() => void readId()}><Sparkles size={14} />{scan?.busy ? 'קורא את התעודה…' : priv?.id_details ? 'קריאה מחדש של הפרטים' : 'חילוץ פרטים מהתעודה'}</button>}
+                  {t && k.key === 'id' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setScan({ busy: false, fields: { first_name: priv?.id_details?.first_name ?? '', last_name: priv?.id_details?.last_name ?? '', ...(priv?.id_details ?? {}), id_number: priv?.id_number ?? '', birth_date: priv?.birth_date ?? '', manual: true } })}>עריכת פרטי ת״ז</button>}
                   <div className="td-acts">
                     {busy === k.key ? <span className="meta">מעלה…</span> : <>
                       <button type="button" className="btn btn-soft btn-sm" onClick={() => pick(k.key, 'cam')}><Camera size={14} />צילום</button>
@@ -224,8 +245,8 @@ function IdConfirm({ f, onCancel, onSave }: { f: IdFields; onCancel: () => void;
   const idOk = !v.id_number || validIsraeliId(String(v.id_number));
   const expired = v.expiry_date && v.expiry_date < today();
   return (
-    <Sheet open onClose={onCancel} title="הפרטים שנקראו מהתעודה" footer={<div className="sheet-foot"><span className="grow" /><button className="btn btn-ghost" onClick={onCancel}>ביטול</button><button className="btn btn-primary" onClick={() => onSave(v)}><Check size={15} />שמירה בפרטי השוכר</button></div>}><div className="sheet-body">
-      <p className="meta" style={{ marginTop: 0 }}>Gemini קרא את התמונות. כדאי לעבור על הפרטים ולתקן אם צריך לפני השמירה.</p>
+    <Sheet open onClose={onCancel} title={f.manual ? 'פרטי תעודת הזהות' : 'הפרטים שנקראו מהתעודה'} footer={<div className="sheet-foot"><span className="grow" /><button className="btn btn-ghost" onClick={onCancel}>ביטול</button><button className="btn btn-primary" onClick={() => onSave(v)}><Check size={15} />שמירה בפרטי השוכר</button></div>}><div className="sheet-body">
+      <p className="meta" style={{ marginTop: 0 }}>{f.manual ? 'הפרטים נשמרים בתיק המוגן של השוכר, ונפתחים רק אחרי אימות נוסף.' : 'Gemini קרא את התמונות. כדאי לעבור על הפרטים ולתקן אם צריך לפני השמירה.'}</p>
       {!idOk && <p className="neg" style={{ margin: '0 0 10px' }}>ספרת הביקורת של מספר הת״ז לא מסתדרת. כדאי לבדוק מול התמונה.</p>}
       {expired && <p className="neg" style={{ margin: '0 0 10px' }}>תוקף התעודה עבר.</p>}
       {f.notes && <p className="meta">{f.notes}</p>}

@@ -31,6 +31,18 @@ export function otpMail(code: string) {
   };
 }
 
+/** Second verification before opening sensitive data (tenant IDs, permissions). */
+export function stepUpMail(code: string) {
+  return {
+    subject: `${code} — קוד אימות נוסף`,
+    text: `קוד האימות: ${code}\nביקשת לפתוח מידע רגיש בדשבורד (מסמכי שוכרים, הרשאות או הגדרות אבטחה). הקוד תקף ל-5 דקות.\nלא ביקשת? מישהו אולי מחובר לחשבון שלך: היכנס להגדרות > אבטחה ובחר "התנתקות מכל המכשירים".`,
+    html: shell(`<h1 style="font-size:22px;font-weight:500;margin:0 0 8px">קוד אימות נוסף</h1>
+<p style="margin:0 0 20px;color:#53555B;font-size:15px">ביקשת לפתוח מידע רגיש בדשבורד. הקוד תקף ל־5 דקות.</p>
+<div dir="ltr" style="font-size:34px;font-weight:700;letter-spacing:10px;background:#F4F78A;border-radius:16px;padding:18px 0;text-align:center">${esc(code)}</div>
+<p style="margin:20px 0 0;color:#74767D;font-size:13px">לא ביקשת? ייתכן שמישהו מחובר לחשבון שלך. בהגדרות, תחת אבטחה, אפשר להתנתק מכל המכשירים.</p>`),
+  };
+}
+
 export function inviteMail(inviter: string, areas: string[], url: string) {
   const list = areas.map((a) => ({ home: 'ניהול הבית', business: 'ניהול העסקים', invest: 'ניהול ההשקעות' }[a] ?? a)).join(', ');
   return {

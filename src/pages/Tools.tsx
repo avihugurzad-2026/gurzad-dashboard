@@ -15,6 +15,7 @@ import { addDays, clock, shortDate, today } from '../lib/format';
 import { useGoogle } from '../lib/google';
 import { GoogleCard, RemindersCard, ReminderSheet } from './Planner';
 import { BizSettings } from './business/BizSettings';
+import { SecurityCard } from './SecurityCard';
 import { isDark, setPrefs, usePrefs } from '../lib/prefs';
 import { AddButton, useCrud } from '../ui/crud';
 import { Badge, Card, CardHead, Empty, Kpi, PageHead, Stagger, Toggle, easeOut } from '../ui/kit';
@@ -737,6 +738,7 @@ export function SettingsPage() {
       <PageHead tag="מערכת" tone="var(--ink-2)" title="הגדרות וחיבורים" />
       <Stagger className="grid">
         <ProfileCard />
+        <SecurityCard />
       </Stagger>
       <Stagger>
         <Card className="flush lg-8 md-12">

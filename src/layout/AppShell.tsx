@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 're
 import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Building2, Briefcase, Eye, EyeOff, Home, LayoutGrid, LogOut, MessageCircle, Moon, MoreHorizontal, Plus, Activity, Settings, ShoppingBasket, Sun, Receipt, ListChecks, AlertTriangle, CircleAlert, ChevronLeft, X, CalendarDays, Megaphone, Users } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
+import { StepUpHost } from '../ui/StepUp';
+import { loadSecurity } from '../lib/security';
 import { DEMO } from '../lib/config';
 import { isDark, setPrefs, usePrefs } from '../lib/prefs';
 import { alerts } from '../data/derive';
@@ -48,6 +50,7 @@ export function AppShell() {
   AREAS = allowed(ALL_AREAS);
   TOOLS = allowed(ALL_TOOLS);
   const { user, signOut } = useAuth();
+  useEffect(() => { if (user) void loadSecurity().catch(() => 0); }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const loc = useLocation();
   const nav = useNavigate();
   const prefs = usePrefs();
@@ -201,6 +204,7 @@ export function AppShell() {
           <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="טוען" />}><Outlet /></Suspense>
         </div>
       </main>
+      <StepUpHost />
 
       {/* ---- mobile ---- */}
       {!/\/(protocol|handover\/templates)(\/|$)/.test(loc.pathname) && <button className="fab" aria-label="הוספה מהירה" onClick={() => { haptic(); setQuick(true); }}><Plus size={24} /></button>}

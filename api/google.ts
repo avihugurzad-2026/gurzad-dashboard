@@ -1,4 +1,5 @@
 import { handler, HttpError, isCron, requireMember, sbAdmin } from './_lib/server.js';
+import { requireElevated } from './_lib/mfa.js';
 import { backupAll, backupTenantDocs, DRIVE_SCOPE } from './_lib/drive.js';
 import { accessToken, authUrl, backTo, disconnect, finishConnect, googleReady, listEvents, pushToGoogle, readState, tokenRow } from './_lib/google.js';
 
@@ -68,6 +69,7 @@ export default handler(async (req, res) => {
   }
   if (action === 'drive-backup') {
     if (me.role !== 'owner') throw new HttpError(403, 'רק לבעלים');
+    await requireElevated(req); // copies tenant documents
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === 'string').slice(0, 50) : undefined;
     res.json(await backupTenantDocs(row, { only: ids }));
     return;

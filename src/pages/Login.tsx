@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Fingerprint, Mail, ShieldCheck } from 'lucide-react';
+import { passkeyError, passkeySignIn, passkeysSupported } from '../lib/security';
 import { useAuth } from '../auth/AuthProvider';
 import { DEMO, DEMO_OTP } from '../lib/config';
 import { DotStrip } from '../ui/charts';
@@ -15,6 +16,13 @@ export function Login() {
   const [err, setErr] = useState('');
   const [wait, setWait] = useState(0);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const canPasskey = !DEMO && passkeysSupported();
+  const withPasskey = async () => {
+    setBusy(true); setErr('');
+    try { await passkeySignIn(); } // the session arrives through AuthProvider
+    catch (x: any) { setErr(passkeyError(x)); }
+    finally { setBusy(false); }
+  };
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -87,7 +95,8 @@ export function Login() {
                     value={email} onChange={(e) => { setEmail(e.target.value); setErr(''); }} aria-invalid={!!err || undefined} />
                   {err && <small className="neg" role="alert">{err}</small>}
                 </label>
-                <button className="btn btn-primary btn-block" disabled={busy}><Mail size={16} />{busy ? 'שולח…' : 'שלחו לי קוד'}</button>
+                <button className="btn btn-primary btn-block" disabled={busy}><Mail size={16} />{busy ? 'רגע…' : 'שלחו לי קוד'}</button>
+                {canPasskey && <button type="button" className="btn btn-soft btn-block" disabled={busy} onClick={() => void withPasskey()}><Fingerprint size={17} />כניסה עם Face ID / Touch ID</button>}
                 <p className="meta row" style={{ gap: 6 }}><ShieldCheck size={14} />הכניסה פתוחה רק למי שהוזמן לדשבורד.</p>
               </motion.form>
             ) : (

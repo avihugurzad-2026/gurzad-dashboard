@@ -1,9 +1,9 @@
 import { Suspense, lazy, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Lock, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
-import { store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
+import { getAccess, store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
 import { daysUntil, longDate, money, monthLong, percent, relDay, shortDate, today } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
@@ -11,7 +11,8 @@ import { AddButton, useCrud } from '../../ui/crud';
 import { Badge, Card, CardHead, DotNum, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, TabBody, Toggle, easeOut } from '../../ui/kit';
 import { TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
-import { TenantDocs } from './TenantDocs';
+import { TenantDocs, usePrivate } from './TenantDocs';
+import { requireStepUp, useSecurity } from '../../lib/security';
 import { PropertyFiles } from './PropertyFiles';
 import { LeaseCard, LeasePeriodsCard, LeaseSettingsSheet, renewLease } from './LeaseTerms';
 const HandoverLazy = lazy(() => import('./handover/Protocol').then((m) => ({ default: m.HandoverTab })));
@@ -216,14 +217,14 @@ function LeaseTab({ p }: { p: Rec }) {
         {tenants.length > 1 && <div className="chips" style={{ marginBottom: 14 }}>{tenants.map((x, i) => <button key={x.id} className="chip" aria-pressed={x.id === t?.id} onClick={() => setTi(i)}>{x.name}</button>)}</div>}
         {!t ? <Empty icon={UserRound} title="אין שוכר" text="מוסיפים שוכר עם שם וטלפון. את השאר אפשר להשלים מצילום הת״ז או מהחוזה." /> : (
           <>
-            <div className="row" style={{ marginBottom: 16 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{t.name.slice(0, 1)}</span><div><b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b>{t.id_number && <div className="meta">ת״ז <span className="ltr">{t.id_number}</span></div>}</div></div>
+            <div className="row" style={{ marginBottom: 16 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{t.name.slice(0, 1)}</span><div><b style={{ fontWeight: 500, fontSize: 17 }}>{t.name}</b></div></div>
             <div className="chips" style={{ marginBottom: 16 }}>
               {t.phone && <a className="chip" href={`tel:${t.phone}`}><Phone size={14} /><span className="ltr">{t.phone}</span></a>}
               {t.phone && <a className="chip" href={`https://wa.me/972${t.phone.replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer"><MessageCircle size={14} />וואטסאפ</a>}
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
               <button className="chip" onClick={() => jump(`docs-${t.id}`)}><IdCard size={14} />צילום ת״ז ומסמכים</button>
             </div>
-            {(t.birth_date || t.id_details?.address || t.id_details?.expiry_date || t.note) && <dl className="kv">{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>}
+            <TenantIdRows t={t} />
           </>
         )}
       </Card>
@@ -368,5 +369,21 @@ export function AlertRules() {
       </Stagger>
       {crud.sheet}
     </>
+  );
+}
+
+/** ID number, birth date and ID details: from the protected file, shown only in a verified session. */
+function TenantIdRows({ t }: { t: Rec }) {
+  const { elevated } = useSecurity();
+  const v = usePrivate(t.id);
+  return (
+    <dl className="kv">
+      {!elevated && getAccess().role === 'owner' && <><dt>ת״ז</dt><dd><button className="card-link" onClick={() => void requireStepUp('כדי לראות את פרטי הת״ז של השוכר')}><Lock size={13} />מוגן · הצגה</button></dd></>}
+      {elevated && v?.id_number && <><dt>ת״ז</dt><dd className="ltr">{v.id_number}</dd></>}
+      {elevated && v?.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(v.birth_date)}</dd></>}
+      {elevated && v?.id_details?.address && <><dt>כתובת בספח</dt><dd>{[v.id_details.address, v.id_details.city].filter(Boolean).join(', ')}</dd></>}
+      {elevated && v?.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={v.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(v.id_details.expiry_date)}</dd></>}
+      {t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}
+    </dl>
   );
 }
