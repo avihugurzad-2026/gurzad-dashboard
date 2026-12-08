@@ -121,12 +121,12 @@ export function buildSeed(): Record<string, Rec[]> {
       r({ id: p3, name: 'דירת 3 חד׳ · באר שבע', address: 'באר שבע', type: 'דירה', status: 'בשיפוץ', purchase_price: 980000, market_value: 1150000, monthly_rent: 0, mortgage_monthly: 2600, insurance_until: d(300), rooms: '3 חד׳ · 72 מ״ר' }),
     ],
     tenants: [
-      r({ property_id: p1, name: 'משפחת לוי', phone: '050-0000000', email: '', since: d(-400), pay_method: 'הוראת קבע' }),
-      r({ property_id: p2, name: 'סטארט־אפ בע״מ', phone: '03-0000000', email: '', since: d(-700), pay_method: 'העברה בנקאית' }),
+      r({ property_id: p1, name: 'משפחת לוי', phone: '050-0000000', email: '', since: d(-400) }),
+      r({ property_id: p2, name: 'סטארט־אפ בע״מ', phone: '03-0000000', email: '', since: d(-700) }),
     ],
     leases: [
-      r({ property_id: p1, start: d(-400), end: d(330), monthly_rent: 5400, indexation: 'מדד המחירים לצרכן', guarantee: 'שטר חוב + 2 ערבים', option: 'שנה נוספת' }),
-      r({ property_id: p2, start: d(-700), end: d(85), monthly_rent: 7800, indexation: 'מדד המחירים לצרכן', guarantee: 'ערבות בנקאית 3 חודשים', option: 'שנתיים, +4%' }),
+      r({ property_id: p1, start: d(-400), end: d(330), monthly_rent: 5400, indexation: 'מדד המחירים לצרכן', pay_method: 'הוראת קבע', guarantee: 'שטר חוב + 2 ערבים', option: 'שנה נוספת' }),
+      r({ property_id: p2, start: d(-700), end: d(85), monthly_rent: 7800, indexation: 'מדד המחירים לצרכן', pay_method: 'העברה בנקאית', guarantee: 'ערבות בנקאית 3 חודשים', option: 'שנתיים, +4%' }),
     ],
     rent_payments: rent,
     prop_tasks: [

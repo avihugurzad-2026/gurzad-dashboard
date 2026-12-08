@@ -221,14 +221,14 @@ function LeaseTab({ p }: { p: Rec }) {
               <button className="chip" onClick={() => document.getElementById(`docs-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><IdCard size={14} />צילום ת״ז ומסמכים</button>
               <button className="chip" onClick={() => document.getElementById(`secure-${p.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><ShieldCheck size={14} />בטחונות וערבויות</button>
             </div>
-            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
+            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
           </>
         )}
       </Card>
 
       {t && <TenantDocs p={p} t={t} />}
       <Card className="lg-7 md-12">
-        <CardHead title="הסכם שכירות" sub={cur ? `${longDate(cur.start)} – ${longDate(cur.end)}` : undefined}>{cur ? <button className="btn btn-soft btn-sm" onClick={() => lCrud.openEdit(cur)}><Pencil size={14} />עריכה</button> : null}<AddButton small label={cur ? 'חידוש' : 'חוזה'} onClick={() => lCrud.openNew(cur ? { start: cur.end, monthly_rent: cur.monthly_rent, indexation: cur.indexation } : undefined)} /></CardHead>
+        <CardHead title="הסכם שכירות" sub={cur ? `${longDate(cur.start)} – ${longDate(cur.end)}` : undefined}>{cur ? <button className="btn btn-soft btn-sm" onClick={() => lCrud.openEdit(cur)}><Pencil size={14} />עריכה</button> : null}<AddButton small label={cur ? 'חידוש' : 'חוזה'} onClick={() => lCrud.openNew(cur ? { start: cur.end, monthly_rent: cur.monthly_rent, indexation: cur.indexation, pay_method: cur.pay_method || t?.pay_method } : undefined)} /></CardHead>
         {!cur ? <Empty icon={FileSignature} title="אין חוזה" text="הוסף את פרטי ההסכם כדי לקבל התראה לפני הסיום." /> : (
           <>
             <div className="spread" style={{ fontSize: 13, marginBottom: 6 }}><span className="muted">{daysUntil(cur.end) >= 0 ? `נשארו ${daysUntil(cur.end)} ימים` : 'החוזה הסתיים'}</span>{daysUntil(cur.end) <= 90 && <Badge kind={daysUntil(cur.end) <= 30 ? 'neg' : 'warn'}>זמן לחדש</Badge>}</div>
@@ -237,6 +237,7 @@ function LeaseTab({ p }: { p: Rec }) {
             <dl className="kv">
               <dt>שכירות</dt><dd>{money(rentOn(cur))} לחודש{rentOn(cur) !== cur.monthly_rent ? <span className="meta"> (בתחילת החוזה {money(cur.monthly_rent)})</span> : null}</dd>
               <dt>הצמדה</dt><dd>{cur.indexation}</dd>
+              {(cur.pay_method || t?.pay_method) && <><dt>אמצעי תשלום</dt><dd>{cur.pay_method || t?.pay_method}</dd></>}
               <dt>בטוחות</dt><dd>{cur.guarantee || '—'}</dd>
               {cur.option && <><dt>אופציה</dt><dd>{cur.option}</dd></>}
               {cur.link && <><dt>קישור לחוזה</dt><dd><a href={cur.link} target="_blank" rel="noreferrer">פתיחה</a></dd></>}
