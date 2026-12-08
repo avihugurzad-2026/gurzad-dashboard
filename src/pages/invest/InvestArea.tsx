@@ -216,7 +216,7 @@ function LeaseTab({ p }: { p: Rec }) {
               {t.email && <a className="chip" href={`mailto:${t.email}`}><Mail size={14} />מייל</a>}
               <button className="chip" onClick={() => document.getElementById(`docs-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><IdCard size={14} />צילום ת״ז ומסמכים</button>
             </div>
-            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
+            <dl className="kv">{t.id_number && <><dt>ת״ז</dt><dd className="ltr">{t.id_number}</dd></>}{t.birth_date && <><dt>תאריך לידה</dt><dd>{longDate(t.birth_date)}</dd></>}{t.id_details?.address && <><dt>כתובת בספח</dt><dd>{[t.id_details.address, t.id_details.city].filter(Boolean).join(', ')}</dd></>}{t.id_details?.expiry_date && <><dt>תוקף ת״ז</dt><dd className={t.id_details.expiry_date < today() ? 'neg' : ''}>{longDate(t.id_details.expiry_date)}</dd></>}<dt>אמצעי תשלום</dt><dd>{t.pay_method}</dd>{t.note && <><dt>הערות</dt><dd>{t.note}</dd></>}</dl>
           </>
         )}
       </Card>

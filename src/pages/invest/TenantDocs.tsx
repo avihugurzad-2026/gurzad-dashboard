@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './tenant-docs.css';
-import { Camera, Check, CloudUpload, Download, ExternalLink, FileText, HardDrive, ImagePlus, Lock, Paperclip, Trash2, X } from 'lucide-react';
+import { Camera, Check, CloudUpload, Download, ExternalLink, FileText, HardDrive, ImagePlus, Lock, Paperclip, Sparkles, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import { DEMO } from '../../lib/config';
 import { getAccess } from '../../data/store';
@@ -12,8 +12,7 @@ import { Sheet, useToast } from '../../ui/overlay';
 
 /** The documents a landlord usually collects from a tenant. `need` marks the ones counted as the basic file. */
 export const DOC_KINDS: { key: string; label: string; hint?: string; need?: boolean; group: 'tenant' | 'income' | 'guarantor' | 'security' | 'other' }[] = [
-  { key: 'id_front', label: 'ת״ז — צד קדמי', need: true, group: 'tenant' },
-  { key: 'id_back', label: 'ת״ז — צד אחורי', need: true, group: 'tenant' },
+  { key: 'id', label: 'תעודת זהות', hint: 'תמונה אחת, או שתיים: קדימה ואחורה', need: true, group: 'tenant' },
   { key: 'id_appendix', label: 'ספח ת״ז', need: true, group: 'tenant' },
   { key: 'passport_license', label: 'דרכון / רישיון נהיגה', group: 'tenant' },
   { key: 'payslips', label: 'תלושי שכר', hint: '3 אחרונים', need: true, group: 'income' },
@@ -27,6 +26,23 @@ export const DOC_KINDS: { key: string; label: string; hint?: string; need?: bool
   { key: 'signed_lease', label: 'חוזה חתום', group: 'other' },
   { key: 'other', label: 'אחר', group: 'other' },
 ];
+/** Older uploads used two slots for the ID; they now share one. */
+const kindOf = (d: Rec) => (d.kind === 'id_front' || d.kind === 'id_back' ? 'id' : d.kind);
+const ID_KINDS = ['id', 'id_appendix', 'passport_license'];
+const validIsraeliId = (v: string) => {
+  const s = v.replace(/\D/g, '');
+  if (!s || s.length > 9) return false;
+  const p = s.padStart(9, '0');
+  return [...p].reduce((a, c, i) => { const n = Number(c) * ((i % 2) + 1); return a + (n > 9 ? n - 9 : n); }, 0) % 10 === 0;
+};
+type IdFields = Record<string, any>;
+const ID_FIELDS: [string, string, string?][] = [
+  ['first_name', 'שם פרטי'], ['last_name', 'שם משפחה'], ['id_number', 'מספר ת״ז', 'ltr'], ['birth_date', 'תאריך לידה', 'date'],
+  ['gender', 'מין'], ['father_name', 'שם האב'], ['mother_name', 'שם האם'], ['place_of_birth', 'מקום לידה'],
+  ['issue_date', 'תאריך הנפקה', 'date'], ['expiry_date', 'תוקף', 'date'], ['address', 'כתובת (ספח)'], ['city', 'יישוב'],
+  ['marital_status', 'מצב משפחתי'], ['spouse_name', 'בן/בת זוג'], ['first_name_en', 'First name', 'ltr'], ['last_name_en', 'Last name', 'ltr'],
+];
+
 const GROUPS: [string, string][] = [['tenant', 'זיהוי'], ['income', 'הכנסות'], ['guarantor', 'ערבים'], ['security', 'בטוחות'], ['other', 'נוסף']];
 
 function useDocUrl(d?: Rec | null) {
@@ -74,10 +90,31 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
   const [busy, setBusy] = useState<string | null>(null);
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null);
   const target = useRef<string>('other');
-  const byKind = (k: string) => docs.filter((d) => d.kind === k).sort((a, b) => String(a.added).localeCompare(String(b.added)));
+  const byKind = (k: string) => docs.filter((d) => kindOf(d) === k).sort((a, b) => String(a.added).localeCompare(String(b.added)));
   const need = DOC_KINDS.filter((k) => k.need);
   const have = need.filter((k) => byKind(k.key).length).length;
   const drive = useDrive();
+  const [scan, setScan] = useState<{ busy: boolean; fields?: IdFields } | null>(null);
+  const idImages = docs.filter((d) => ID_KINDS.includes(kindOf(d)) && (isImage(d) || String(d.mime).includes('pdf')));
+  const readId = async () => {
+    if (DEMO) { toast('בדמו אין חיבור ל-Gemini'); return; }
+    setScan({ busy: true });
+    try {
+      const pick = [...idImages].sort((a, b) => ID_KINDS.indexOf(kindOf(a)) - ID_KINDS.indexOf(kindOf(b))).slice(0, 4).map((d) => d.id);
+      const r = await api<{ fields: IdFields }>('/api/tenant', { body: { action: 'scan-id', doc_ids: pick } });
+      setScan({ busy: false, fields: r.fields });
+    } catch (e: any) { setScan(null); toast(e?.message || 'הקריאה נכשלה. נסה שוב.'); }
+  };
+  const saveId = (f: IdFields) => {
+    const name = [f.first_name, f.last_name].filter(Boolean).join(' ').trim() || f.full_name;
+    const patch: Record<string, any> = { id_details: { ...f, read_at: new Date().toISOString() } };
+    if (name) patch.name = name;
+    if (f.id_number) patch.id_number = String(f.id_number).replace(/\D/g, '');
+    if (f.birth_date) patch.birth_date = f.birth_date;
+    store.update('tenants', t.id, patch);
+    setScan(null);
+    toast('פרטי השוכר עודכנו מהתעודה');
+  };
   const [syncing, setSyncing] = useState(false);
   const inDrive = docs.filter((d) => d.drive_id).length;
   const backup = async (ids?: string[], quiet = false) => {
@@ -142,6 +179,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
                     {list.length > 0 && <span className="td-count">{list.length}</span>}
                   </button>
                   {list.length > 0 && <div className="td-thumbs">{list.slice(0, 4).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>}
+                  {k.key === 'id' && list.length > 0 && <button type="button" className="btn btn-primary btn-sm td-scan" disabled={scan?.busy} onClick={() => void readId()}><Sparkles size={14} />{scan?.busy ? 'קורא את התעודה…' : t.id_details ? 'קריאה מחדש של הפרטים' : 'חילוץ פרטים מהתעודה'}</button>}
                   <div className="td-acts">
                     {busy === k.key ? <span className="meta">מעלה…</span> : <>
                       <button type="button" className="btn btn-soft btn-sm" onClick={() => pick(k.key, 'cam')}><Camera size={14} />צילום</button>
@@ -161,8 +199,31 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
           <div className="td-thumbs lg">{byKind(cur.key).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>
         ))}
       </Sheet>
+      {scan?.fields && <IdConfirm f={scan.fields} onCancel={() => setScan(null)} onSave={saveId} />}
       {view && <DocViewer d={view} onClose={() => setView(null)} onDelete={() => del(view)} />}
     </Card>
+  );
+}
+
+function IdConfirm({ f, onCancel, onSave }: { f: IdFields; onCancel: () => void; onSave: (f: IdFields) => void }) {
+  const [v, setV] = useState<IdFields>(() => ({ ...f }));
+  const idOk = !v.id_number || validIsraeliId(String(v.id_number));
+  const expired = v.expiry_date && v.expiry_date < today();
+  return (
+    <Sheet open onClose={onCancel} title="הפרטים שנקראו מהתעודה" footer={<><button className="btn btn-ghost" onClick={onCancel}>ביטול</button><button className="btn btn-primary" onClick={() => onSave(v)}><Check size={15} />שמירה בפרטי השוכר</button></>}>
+      <p className="meta" style={{ marginTop: 0 }}>Gemini קרא את התמונות. כדאי לעבור על הפרטים ולתקן אם צריך לפני השמירה.</p>
+      {!idOk && <p className="neg" style={{ margin: '0 0 10px' }}>ספרת הביקורת של מספר הת״ז לא מסתדרת. כדאי לבדוק מול התמונה.</p>}
+      {expired && <p className="neg" style={{ margin: '0 0 10px' }}>תוקף התעודה עבר.</p>}
+      {f.notes && <p className="meta">{f.notes}</p>}
+      <div className="td-form">
+        {ID_FIELDS.filter(([k]) => k in v || ['first_name', 'last_name', 'id_number', 'birth_date'].includes(k)).map(([k, label, kind]) => (
+          <label key={k} className="field"><span>{label}</span>
+            <input className="input" dir={kind === 'ltr' ? 'ltr' : undefined} type={kind === 'date' ? 'date' : 'text'} inputMode={k === 'id_number' ? 'numeric' : undefined} value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {Array.isArray(v.children) && v.children.length > 0 && <p className="meta">ילדים בספח: {v.children.map((c: any) => c.name).filter(Boolean).join(', ')}</p>}
+    </Sheet>
   );
 }
 
