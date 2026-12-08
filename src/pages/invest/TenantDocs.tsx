@@ -162,7 +162,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
   return (
     <Card className="lg-7 md-12">
       <span id={`docs-${t.id}`} style={{ position: 'relative', top: -90 }} />
-      <CardHead title={`ת״ז ומסמכים · ${t.name}`} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך · {have}/{need.length} מסמכי בסיס</span>}>
+      <CardHead title={`ת״ז ומסמכים · ${t.name}`} sub={<span className="row" style={{ gap: 6 }}><Lock size={13} />גלוי רק לך</span>}>
         {drive && (!drive.drive
           ? <button className="btn btn-soft btn-sm" onClick={() => void connectDrive()}><HardDrive size={14} />{drive.connected ? 'אישור גיבוי לדרייב' : 'חיבור דרייב לגיבוי'}</button>
           : docs.length > 0 && (inDrive < docs.length
@@ -182,7 +182,7 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
                 <div key={k.key} className={`td-tile${list.length ? ' has' : ''}${overKind === k.key ? ' drop-over' : ''}`} {...dropProps(k.key)}>
                   <button type="button" className="td-head" onClick={() => setKind(k.key)}>
                     <span className="td-ok" aria-hidden>{list.length ? <Check size={13} /> : null}</span>
-                    <span className="td-name">{k.label}{k.need && !list.length && <span className="td-need">חובה</span>}{k.hint && <small>{k.hint}</small>}</span>
+                    <span className="td-name">{k.label}{k.hint && <small>{k.hint}</small>}</span>
                     {list.length > 0 && <span className="td-count">{list.length}</span>}
                   </button>
                   {list.length > 0 && <div className="td-thumbs">{list.slice(0, 4).map((d) => <DocThumb key={d.id} d={d} onClick={() => setView(d)} />)}</div>}

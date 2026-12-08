@@ -169,7 +169,7 @@ export const SCHEMAS: Partial<Record<Collection, { title: string; singular: stri
     title: 'שוכרים', singular: 'שוכר',
     fields: [
       { key: 'name', label: 'שם', type: 'text', required: true },
-      { key: 'phone', label: 'טלפון', type: 'tel', half: true },
+      { key: 'phone', label: 'טלפון', type: 'tel', required: true, half: true },
       { key: 'email', label: 'מייל', type: 'email', half: true },
       { key: 'id_number', label: 'מספר ת״ז', type: 'text', half: true },
       { key: 'birth_date', label: 'תאריך לידה', type: 'date', half: true },
