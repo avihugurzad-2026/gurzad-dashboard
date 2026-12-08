@@ -91,8 +91,6 @@ export function TenantDocs({ p, t }: { p: Rec; t: Rec }) {
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null);
   const target = useRef<string>('other');
   const byKind = (k: string) => docs.filter((d) => kindOf(d) === k).sort((a, b) => String(a.added).localeCompare(String(b.added)));
-  const need = DOC_KINDS.filter((k) => k.need);
-  const have = need.filter((k) => byKind(k.key).length).length;
   const drive = useDrive();
   const [scan, setScan] = useState<{ busy: boolean; fields?: IdFields } | null>(null);
   const idImages = docs.filter((d) => ID_KINDS.includes(kindOf(d)) && (isImage(d) || String(d.mime).includes('pdf')));
