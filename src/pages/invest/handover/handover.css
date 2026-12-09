@@ -145,3 +145,6 @@
 .ho-trans-ed { align-items: center; }
 .ho-typeed .ho-labels + .ho-labels { margin-top: 8px; }
 @media (max-width: 520px) { .ho-labels { grid-template-columns: 1fr; } }
+
+/* iOS zooms into any field under 16px and then the page jumps while typing */
+@media (max-width: 1023px) { .ho-md, .ho-block textarea, .ho-block input, .sheet .input, .sheet textarea { font-size: 16px; } }

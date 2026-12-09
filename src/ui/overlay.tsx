@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
 import { X, Trash2 } from 'lucide-react';
 import type { FieldDef } from '../data/types';
 import { useCollection } from '../data/store';
@@ -55,6 +55,9 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const restore = useRef<HTMLElement | null>(null);
+  // Swipe-down-to-close starts only from the handle and title row. Dragging the whole sheet made iOS
+  // treat every touch inside it as a drag: fields wouldn't scroll into view or take a tap reliably.
+  const drag = useDragControls();
 
   useEffect(() => {
     if (!open) return;
@@ -93,9 +96,10 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
             style={mobile ? undefined : { insetInlineStart: 'auto', left: 12, ...(wide ? { width: 'min(780px, calc(100vw - 24px))' } : {}) }}
             initial={from} animate={to} exit={{ ...from, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
             transition={{ duration: mobile ? 0.42 : 0.34, ease: [0.32, 0.72, 0, 1] }}
-            drag={mobile && !reduce ? 'y' : false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
+            drag={mobile && !reduce ? 'y' : false} dragListener={false} dragControls={drag} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_e, info) => { if (info.offset.y > 120 || info.velocity.y > 500) onClose(); }}>
-            <div className="sheet-head">
+            {mobile && !reduce && <div className="sheet-grab" aria-hidden onPointerDown={(e) => drag.start(e)} />}
+            <div className="sheet-head" onPointerDown={(e) => { if (mobile && !reduce && !(e.target as HTMLElement).closest('button, a, input')) drag.start(e); }}>
               <h2>{title}</h2>
               <button className="icon-btn" data-close onClick={onClose} aria-label="סגירה"><X size={18} /></button>
             </div>

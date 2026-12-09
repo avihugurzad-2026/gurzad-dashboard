@@ -76,11 +76,23 @@ const sbAdapter = {
     entry.done = (async () => {
       let cur: Rec | null = r;
       try {
+        // iOS freezes the page while the camera or photo picker is open, and a request in flight then may
+        // never answer. Without a time limit one stuck save blocked every later save of that record.
+        let attempt = 0;
         while (cur) {
           const { id, created_at, ...data } = cur;
           void created_at;
-          const { error } = await supabase!.from('gd_records').upsert({ id, workspace_id: workspaceId, collection: c, data });
-          if (error) throw error;
+          try {
+            const { error } = await supabase!.from('gd_records').upsert({ id, workspace_id: workspaceId, collection: c, data }).abortSignal(timeoutSignal(20_000));
+            if (error) throw error;
+          } catch (e: any) {
+            const network = e?.name === 'AbortError' || e?.name === 'TimeoutError' || /fetch|network|load failed|abort|timed? ?out/i.test(String(e?.message ?? e));
+            if (!network || attempt >= 5) throw e;
+            await new Promise((r) => setTimeout(r, Math.min(15_000, 1000 * 2 ** attempt++)));
+            if (entry.next) { cur = entry.next; entry.next = null; }   // retry with the newest state
+            continue;
+          }
+          attempt = 0;
           localWrite.set(id, Date.now());
           cur = entry.next; entry.next = null;
         }
@@ -98,6 +110,10 @@ const sbAdapter = {
 };
 
 const adapter = DEMO ? demoAdapter : sbAdapter;
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;
+}
 const queue = new Map<string, { next: Rec | null; done: Promise<void> }>();
 /** When this device last wrote a record: its own echoes from Realtime (possibly of an older state) are ignored for a moment. */
 const localWrite = new Map<string, number>();
@@ -160,7 +176,7 @@ function startLiveSync() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || Date.now() - lastLoad < 60_000) return;
     lastLoad = Date.now();
-    void adapter.load().then((fresh) => { db = fresh; emit(); }).catch(() => { /* keep what we have */ });
+    void adapter.load().then((fresh) => { db = keepPending(fresh); emit(); }).catch(() => { /* keep what we have */ });
   });
 }
 export const isReady = () => ready;
@@ -170,8 +186,20 @@ export async function refreshStore() {
   if (!ready) return;
   if (DEMO) { emit(); return; }
   lastLoad = Date.now();
-  db = await adapter.load();
+  db = keepPending(await adapter.load());
   emit();
+}
+/** A fresh read from the server must not undo changes still on their way to it. */
+function keepPending(fresh: DB): DB {
+  if (!queue.size) return fresh;
+  const out: DB = { ...fresh };
+  for (const [c, rows] of Object.entries(db)) for (const r of rows) {
+    if (!queue.has(r.id)) continue;
+    const list = out[c] ?? [];
+    const i = list.findIndex((x) => x.id === r.id);
+    out[c] = i >= 0 ? list.map((x) => (x.id === r.id ? r : x)) : [r, ...list];
+  }
+  return out;
 }
 
 export function resetDemo() {
@@ -253,28 +281,24 @@ export async function uploadPhoto(file: File, propertyId: string): Promise<{ url
 }
 /** Any file (photo or document) of a property, under <workspace>/<property>/<folder>/. Photos are downscaled first. */
 export async function uploadPropertyFile(file: File, propertyId: string, folder: string, max = 1600): Promise<{ url?: string; path?: string; mime: string }> {
-  const isImg = file.type.startsWith('image/') && !/svg/.test(file.type);
+  const isImg = isImageFile(file);
   if (DEMO) return { url: isImg ? await downscale(file, Math.min(max, 1200)) : await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result as string); fr.readAsDataURL(file); }), mime: isImg ? 'image/jpeg' : file.type };
-  const ext = isImg ? 'jpg' : (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${workspaceId}/${propertyId}/${folder}/${uid()}.${ext}`;
-  const blob = isImg ? await downscaleBlob(file, max, 0.78) : file;
-  const mime = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
-  const { error } = await supabase!.storage.from('gd-property-photos').upload(path, blob, { contentType: mime });
+  const out = isImg ? await prepImage(file, max, 0.78) : { blob: file as Blob, mime: file.type || 'application/octet-stream', ext: extOf(file) };
+  const path = `${workspaceId}/${propertyId}/${folder}/${uid()}.${out.ext}`;
+  const { error } = await supabase!.storage.from('gd-property-photos').upload(path, out.blob, { contentType: out.mime });
   if (error) throw error;
-  return { path, mime };
+  return { path, mime: out.mime };
 }
 /** Tenant identity documents (ID, payslips, guarantors…) live in their own private bucket that only the owner can read. */
 const TENANT_BUCKET = 'gd-tenant-docs';
 export async function uploadTenantDoc(file: File, propertyId: string, tenantId: string): Promise<{ url?: string; path?: string; mime: string }> {
-  const isImg = file.type.startsWith('image/') && !/svg/.test(file.type);
+  const isImg = isImageFile(file);
   if (DEMO) return { url: isImg ? await downscale(file, 1600) : await new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result as string); fr.readAsDataURL(file); }), mime: isImg ? 'image/jpeg' : file.type };
-  const ext = isImg ? 'jpg' : (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${workspaceId}/${propertyId}/${tenantId}/${uid()}.${ext}`;
-  const blob = isImg ? await downscaleBlob(file, 2200, 0.86) : file;   // IDs must stay legible
-  const mime = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
-  const { error } = await supabase!.storage.from(TENANT_BUCKET).upload(path, blob, { contentType: mime });
+  const out = isImg ? await prepImage(file, 2200, 0.86) : { blob: file as Blob, mime: file.type || 'application/octet-stream', ext: extOf(file) };   // IDs must stay legible
+  const path = `${workspaceId}/${propertyId}/${tenantId}/${uid()}.${out.ext}`;
+  const { error } = await supabase!.storage.from(TENANT_BUCKET).upload(path, out.blob, { contentType: out.mime });
   if (error) throw error;
-  return { path, mime };
+  return { path, mime: out.mime };
 }
 export async function tenantDocUrl(path: string, download?: string): Promise<string> {
   if (DEMO || !path) return '';
@@ -301,13 +325,40 @@ export async function signedPhotoUrl(path: string) {
   return data?.signedUrl ?? '';
 }
 
-async function downscaleBlob(file: File, max: number, quality = 0.82): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+const IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?)$/i;
+/** iPhone photos sometimes arrive with no type (HEIC from Files), so the name counts too. */
+export const isImageFile = (f: File) => (f.type.startsWith('image/') && !/svg/.test(f.type)) || (!f.type && IMG_EXT.test(f.name));
+const extOf = (f: File) => (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+/** Decode a photo: createImageBitmap first, then an <img> (Safari decodes HEIC there), else null. */
+async function decode(file: File): Promise<CanvasImageSource & { width: number; height: number } | null> {
+  try { return await createImageBitmap(file); } catch { /* fall through */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img.naturalWidth ? Object.assign(img, { width: img.naturalWidth, height: img.naturalHeight }) : null;
+  } catch { return null; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+/** A smaller JPEG of a photo. If the browser can't read the photo, the original file goes up as it is, never a failed upload. */
+async function prepImage(file: File, max: number, quality = 0.82): Promise<{ blob: Blob; mime: string; ext: string }> {
+  const original = { blob: file as Blob, mime: file.type || (/\.hei[cf]$/i.test(file.name) ? 'image/heic' : 'application/octet-stream'), ext: extOf(file) };
+  const src = await decode(file);
+  if (!src) return original;
+  let s = Math.min(1, max / Math.max(src.width, src.height));
+  if (src.width * s * src.height * s > 16_000_000) s = Math.sqrt(16_000_000 / (src.width * src.height));   // iOS canvas limit
   const cv = document.createElement('canvas');
-  cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
-  cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  return new Promise((res) => cv.toBlob((b) => res(b!), 'image/jpeg', quality));
+  cv.width = Math.max(1, Math.round(src.width * s)); cv.height = Math.max(1, Math.round(src.height * s));
+  const ctx = cv.getContext('2d');
+  if (!ctx) return original;
+  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  if ('close' in src && typeof (src as ImageBitmap).close === 'function') (src as ImageBitmap).close();
+  const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, 'image/jpeg', quality));
+  cv.width = cv.height = 0;   // give the memory back right away (iOS keeps canvases around)
+  return blob && blob.size ? { blob, mime: 'image/jpeg', ext: 'jpg' } : original;
+}
+async function downscaleBlob(file: File, max: number, quality = 0.82): Promise<Blob> {
+  return (await prepImage(file, max, quality)).blob;
 }
 async function downscale(file: File, max: number): Promise<string> {
   const b = await downscaleBlob(file, max);
