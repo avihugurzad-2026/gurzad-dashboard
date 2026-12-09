@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { History, Plus, Trash2, X, PenLine, ArrowLeftRight } from 'lucide-react';
 import { uid } from '../../../lib/format';
 import { Sheet, useToast } from '../../../ui/overlay';
@@ -7,6 +7,26 @@ import {
   L, computeField, display, empty, etOf, fieldOptions, fmtDateTime, isFinal, isLocked, newEntry, photosOf, stateOf, visible, REINSPECTION, areaPath,
   type Def, type Entry, type EntryType, type Field, type Protocol,
 } from './engine';
+
+/* ================= typing ================= */
+/** A text field that keeps what's typed locally and saves after a short pause and on leaving the field.
+    Saving the whole protocol on every key made typing stutter on iPhone, and a late echo could undo letters. */
+function TextBox({ value, onChange, area, ...rest }: { value: string; onChange: (v: string) => void; area?: boolean } & Record<string, any>) {
+  const [v, setV] = useState(value ?? '');
+  const focused = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const last = useRef(value ?? '');
+  useEffect(() => { if (!focused.current && (value ?? '') !== v) { setV(value ?? ''); last.current = value ?? ''; } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const commit = (x: string) => { clearTimeout(timer.current); if (x !== last.current) { last.current = x; onChange(x); } };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const props = {
+    ...rest, value: v,
+    onFocus: () => { focused.current = true; },
+    onBlur: () => { focused.current = false; commit(v); },
+    onChange: (e: any) => { const x = e.target.value; setV(x); clearTimeout(timer.current); timer.current = setTimeout(() => commit(x), 600); },
+  };
+  return area ? <textarea {...props} /> : <input {...props} />;
+}
 
 /* ================= one field ================= */
 export function FieldInput({ def, p, f, value, onChange, readOnly, bad, ownerId, owner = 'entry', ctx }: {
@@ -25,7 +45,7 @@ export function FieldInput({ def, p, f, value, onChange, readOnly, bad, ownerId,
     return wrap(<div className="ho-ro" dir="auto">{shown || '—'}</div>);
   }
   switch (f.type) {
-    case 'textarea': return wrap(<textarea id={id} className="textarea" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} />);
+    case 'textarea': return wrap(<TextBox area id={id} className="textarea" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={onChange} />);
     case 'number': case 'currency': return wrap(<input id={id} className="input num" type="number" inputMode="decimal" step="any" dir="ltr" style={{ textAlign: 'right' }} value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />, false);
     case 'date': return wrap(<input id={id} className="input" type="date" dir="ltr" value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} />, false);
     case 'datetime': return wrap(<input id={id} className="input" type="datetime-local" dir="ltr" value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} />, false);
@@ -43,7 +63,7 @@ export function FieldInput({ def, p, f, value, onChange, readOnly, bad, ownerId,
       return wrap(<div className="chips">{opts.map((o) => { const on = arr.includes(o.key); return <button type="button" key={o.key} className="chip" aria-pressed={on} onClick={() => onChange(on ? arr.filter((k) => k !== o.key) : [...arr, o.key])}>{L(o.labels)}</button>; })}</div>);
     }
     case 'location': return wrap(<>
-      <input id={id} className="input" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} />
+      <TextBox id={id} className="input" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={onChange} />
       {f.quick_chips_he?.length ? <div className="chips" style={{ marginTop: 6 }}>{f.quick_chips_he.map((c) => <button type="button" key={c} className="chip" onClick={() => onChange(value ? `${value}, ${c}` : c)}>{c}</button>)}</div> : null}
     </>);
     case 'party': {
@@ -69,7 +89,7 @@ export function FieldInput({ def, p, f, value, onChange, readOnly, bad, ownerId,
     }
     case 'signature': return wrap(<SigField value={value} onChange={onChange} name={L(f.labels)} />);
     case 'photo': case 'file': return wrap(ownerId ? <AttachmentStrip p={p} owner={owner} ownerId={ownerId} fieldKey={f.key} docs={f.type === 'file'} /> : <span className="meta">אפשר לצרף אחרי השמירה</span>);
-    default: return wrap(<input id={id} className="input" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value)} />);
+    default: return wrap(<TextBox id={id} className="input" dir="auto" value={value ?? ''} aria-invalid={bad || undefined} onChange={onChange} />);
   }
 }
 function SigField({ value, onChange, name }: { value?: string; onChange: (v: string) => void; name: string }) {
