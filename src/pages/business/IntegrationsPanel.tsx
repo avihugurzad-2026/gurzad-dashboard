@@ -75,10 +75,27 @@ export function IntegrationsPanel({ biz }: { biz: Rec }) {
   );
 }
 
+const DB_LABELS: [string, RegExp][] = [['host', /^(שרת|host)$/i], ['port', /^(פורט|port)$/i], ['database', /^(מסד נתונים|מסד|database)$/i], ['user', /^(משתמש|שם משתמש|user)$/i], ['password', /^(סיסמה|סיסמא|password)$/i]];
+function splitDbDetails(text: string) {
+  const out: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*([^:]+?)\s*:\s*(\S+)\s*$/.exec(line);
+    const key = m && DB_LABELS.find(([, re]) => re.test(m[1]))?.[0];
+    if (key) out[key] = m![2];
+  }
+  return out;
+}
+
 function ConnectForm({ biz, p, onDone, onCancel }: { biz: Rec; p: ProviderInfo; onDone: (c: ConnectionView[]) => void; onCancel: () => void }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  /** Pasting the whole message ("שרת: … פורט: … סיסמה: …") into any field fills all of them. */
+  function pasteAll(e: React.ClipboardEvent) {
+    const got = splitDbDetails(e.clipboardData.getData('text'));
+    if (Object.keys(got).length < 2 || !p.fields.some((f) => f.key === 'host')) return;
+    e.preventDefault(); setFields((s) => ({ ...s, ...got }));
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg('');
     try {
@@ -88,7 +105,8 @@ function ConnectForm({ biz, p, onDone, onCancel }: { biz: Rec; p: ProviderInfo; 
     finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} className="form" style={{ marginTop: 14 }} autoComplete="off">
+    <form onSubmit={submit} onPaste={pasteAll} className="form" style={{ marginTop: 14 }} autoComplete="off">
+      {p.id === 'buyzdb' && <p className="meta full">אפשר להדביק את כל הודעת פרטי החיבור בשדה הראשון, והשאר יתמלא לבד.</p>}
       {p.fields.map((f) => (
         <label key={f.key} className="field full">
           <span>{f.label}{f.optional ? ' (רשות)' : ''}</span>
