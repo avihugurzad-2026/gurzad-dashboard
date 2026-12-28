@@ -258,8 +258,13 @@ function onError(e: unknown) { errorHandler(e); }
 
 function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
+/** Businesses come in the order the owner arranged (`sort`, see BizOrder); new ones go last, by creation time.
+    The database itself returns rows in no fixed order. */
+const byOrder = (a: Rec, b: Rec) => (a.sort ?? 1e9) - (b.sort ?? 1e9) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
+
 export function useCollection(c: Collection, filter?: (r: Rec) => boolean, deps: unknown[] = []): Rec[] {
-  const rows = useSyncExternalStore(subscribe, () => db[c] ?? EMPTY);
+  const raw = useSyncExternalStore(subscribe, () => db[c] ?? EMPTY);
+  const rows = useMemo(() => (c === 'businesses' ? [...raw].sort(byOrder) : raw), [c, raw]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (filter ? rows.filter(filter) : rows), [rows, ...deps]);
 }
