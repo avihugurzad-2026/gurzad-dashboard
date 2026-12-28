@@ -5,6 +5,7 @@ import { buyz } from './buyz.js';
 import { morning } from './morning.js';
 import { buyzdb } from './buyzdb.js';
 import { buyzops } from './buyzops.js';
+import type { Run } from './buyzQueries.js';
 
 // Generic per-business integrations. Each provider is an Adapter; secrets are sealed with INTEGRATIONS_KEY
 // and live in gd_integration_connections (service role only). The browser never receives a secret back.
@@ -16,6 +17,8 @@ export type Adapter = {
   test(config: Record<string, string>, secret: string): Promise<string>;
   /** Pull data; returns snapshots keyed by kind (e.g. { revenue: {...} }). */
   sync(config: Record<string, string>, secret: string): Promise<Record<string, unknown>>;
+  /** Buyz database providers: run named read-only queries. The caller closes it. */
+  session?(config: Record<string, string>, secret: string): Promise<{ run: Run; close(): Promise<unknown> }>;
 };
 const ADAPTERS: Record<string, Adapter> = { buyz, morning, buyzdb, buyzops };
 
@@ -75,8 +78,11 @@ export async function connect(workspaceId: string, userId: string, businessId: s
   const { config, secret } = splitFields(provider, fields);
   const message = await a.test(config, secret); // throws with a Hebrew message if the key is wrong
   const sb = sbAdmin();
+  // A new password keeps the confirmed O-SPA branches (see ../ospa.ts).
+  const { data: old } = await sb.from('gd_integration_connections').select('config').eq('workspace_id', workspaceId).eq('business_id', businessId).eq('provider', provider).maybeSingle();
+  const ospa = (old?.config as any)?.ospa;
   const { data, error } = await sb.from('gd_integration_connections').upsert({
-    workspace_id: workspaceId, business_id: businessId, provider, config, secret_enc: seal(secret),
+    workspace_id: workspaceId, business_id: businessId, provider, config: ospa ? { ...config, ospa } : config, secret_enc: seal(secret),
     key_hint: secret.slice(-4), status: 'connected', last_error: null, created_by: userId,
   }, { onConflict: 'workspace_id,business_id,provider' }).select('id').single();
   if (error) throw error;
@@ -120,7 +126,8 @@ export async function list(workspaceId: string, businessId: string, refresh = tr
   const sb = sbAdmin();
   const load = () => sb.from('gd_integration_connections')
     .select('id, provider, status, key_hint, last_sync_at, last_error, secret_enc, gd_integration_snapshots(kind, data, fetched_at)')
-    .eq('workspace_id', workspaceId).eq('business_id', businessId);
+    .eq('workspace_id', workspaceId).eq('business_id', businessId)
+    .not('gd_integration_snapshots.kind', 'like', 'ospa:%'); // cached O-SPA screens, served by /api/ospa only
   let { data, error } = await load();
   if (error) throw error;
   if (refresh) {
@@ -147,11 +154,24 @@ export async function listAll(workspaceId: string): Promise<Record<string, Conne
   return out;
 }
 
+/** The workspace's Buyz database connection (the one the owner made, not the per-branch copies). */
+export async function buyzConnection(workspaceId: string) {
+  const { data, error } = await sbAdmin().from('gd_integration_connections').select('id, business_id, provider, config, secret_enc, status')
+    .eq('workspace_id', workspaceId).in('provider', ['buyzdb', 'buyzops']).neq('status', 'disconnected').neq('secret_enc', '');
+  if (error) throw error;
+  const own = (data ?? []).filter((c: any) => !c.config?.auto);
+  const c = own.find((x: any) => x.status === 'connected') ?? own[0];
+  if (!c) return null;
+  const config = (c.config ?? {}) as Record<string, any>;
+  return { id: c.id as string, businessId: c.business_id as string, config, session: () => adapter(c.provider).session!(config, open(c.secret_enc)) };
+}
+
 /** Cron: pull every live connection of every workspace. Errors are recorded per connection. */
 export async function syncAll() {
   const { data, error } = await sbAdmin().from('gd_integration_connections').select('id').neq('status', 'disconnected').neq('secret_enc', '');
   if (error) throw error;
   const r = await Promise.allSettled((data ?? []).map((c: any) => syncOne(c.id)));
+  await sbAdmin().from('gd_integration_snapshots').delete().like('kind', 'ospa:%').lt('fetched_at', new Date(Date.now() - 2 * 864e5).toISOString()); // expired cache
   return { total: r.length, ok: r.filter((x) => x.status === 'fulfilled').length };
 }
 
@@ -180,7 +200,7 @@ async function provisionBuyzBranches(c: any, discovery: any) {
       biz = { id, data };
     }
     const { data: nc, error } = await sb.from('gd_integration_connections').upsert({
-      workspace_id: c.workspace_id, business_id: biz.id, provider: c.provider, config: { ...c.config, slug: b.slug, auto: '1' },
+      workspace_id: c.workspace_id, business_id: biz.id, provider: c.provider, config: { ...c.config, slug: b.slug, auto: '1', ospa: undefined },
       secret_enc: c.secret_enc, key_hint: c.key_hint, status: 'connected', last_error: null, created_by: c.created_by,
     }, { onConflict: 'workspace_id,business_id,provider' }).select('id').single();
     if (error) throw error;

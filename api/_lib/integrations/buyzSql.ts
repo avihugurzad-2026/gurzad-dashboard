@@ -1,21 +1,52 @@
 // Named read-only queries for the Buyz database (see buyzQueries.ts). No imports: scripts/gen-buyz-php.mjs reads this file.
+
+// Income exactly as Buyz counts it (docs/ospa/DATA.md §5): issued invoices + completed payments that have no document.
+// Never bookings.total_price. One row per document. Params: sid, from, to (exclusive), sid, from, to (exclusive).
+const REVENUE = `SELECT i.created_at AS d,
+        CASE WHEN COALESCE(i.booking_id, 0) > 0 THEN 'booking' WHEN p.type = 'voucher' THEN 'voucher'
+             WHEN p.type = 'staff_cart' THEN 'product_sale' ELSE 'booking' END AS kind,
+        COALESCE(p.payment_method, b.payment_method, 'credit') AS method, i.amount AS amount
+      FROM invoices i
+      LEFT JOIN payments p ON p.id = i.payment_id
+      LEFT JOIN bookings b ON b.id = i.booking_id AND b.supplier_id = i.supplier_id
+      WHERE i.supplier_id = ? AND i.kind = 'invoice' AND COALESCE(b.voucher_id, 0) = 0
+        AND NOT EXISTS (SELECT 1 FROM invoices c WHERE c.refund_of = i.id AND c.kind IN ('credit_invoice', 'credit_receipt'))
+        AND i.created_at >= ? AND i.created_at < ?
+      UNION ALL
+      SELECT COALESCE(pay.updated_at, pay.created_at),
+        CASE pay.type WHEN 'voucher' THEN 'voucher' WHEN 'staff_cart' THEN 'product_sale' ELSE 'booking' END,
+        COALESCE(pay.payment_method, pb.payment_method, 'credit'),
+        pay.amount - COALESCE((SELECT SUM(r.amount) FROM payment_refunds r WHERE r.payment_id = pay.id AND r.status IN ('refunded', 'done')), 0)
+      FROM payments pay
+      LEFT JOIN bookings pb ON pb.id = pay.booking_id AND pb.supplier_id = pay.supplier_id
+      WHERE pay.supplier_id = ? AND pay.status = 'completed'
+        AND COALESCE(pay.updated_at, pay.created_at) >= ? AND COALESCE(pay.updated_at, pay.created_at) < ?
+        AND ((pay.type = 'booking' AND COALESCE(pay.payment_method, '') NOT IN ('voucher', 'punch_card'))
+          OR (pay.type = 'voucher' AND COALESCE(pay.payment_method, '') NOT IN ('manual', 'cash'))
+          OR pay.type = 'external'
+          OR (pay.type = 'staff_cart' AND EXISTS (SELECT 1 FROM staff_cart_orders o WHERE o.payment_id = pay.id AND o.status = 'paid')))
+        AND NOT EXISTS (SELECT 1 FROM invoices i2 WHERE i2.payment_id = pay.id)
+        AND NOT (pay.type = 'booking' AND pay.booking_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM invoices i3 WHERE i3.booking_id = pay.booking_id AND i3.supplier_id = pay.supplier_id AND i3.payment_id IS NULL))`;
+
+// Which suppliers may be the owner's two branches. The owner confirms the pair; only confirmed ids are ever queried.
+const BRANCH_CANDIDATES = `SELECT id, name, slug, city, network_id FROM suppliers
+    WHERE slug = 'ospa'
+      OR ((name LIKE '%spa%' OR name LIKE '%ספא%') AND (name LIKE '%ראשון%' OR city LIKE '%ראשון%'))
+      OR (network_id > 0 AND network_id = (SELECT s.network_id FROM suppliers s WHERE s.slug = 'ospa' LIMIT 1))
+    ORDER BY id`;
+
 export const BUYZ_SQL = {
   supplier: 'SELECT id, name FROM suppliers WHERE slug = ? LIMIT 1',
   network: `SELECT id, name, slug FROM suppliers
     WHERE network_id = (SELECT network_id FROM suppliers WHERE id = ?) AND network_id IS NOT NULL ORDER BY id`,
-  revenueByMonth: `SELECT DATE_FORMAT(d, '%Y-%m') AS m, SUM(amount) AS total FROM (
-      SELECT i.created_at AS d, i.amount
-      FROM invoices i
-      LEFT JOIN bookings b ON b.id = i.booking_id AND b.supplier_id = i.supplier_id
-      WHERE i.supplier_id = ? AND i.kind = 'invoice'
-        AND NOT EXISTS (SELECT 1 FROM invoices c WHERE c.refund_of = i.id AND c.kind IN ('credit_invoice','credit_receipt'))
-        AND COALESCE(b.voucher_id, 0) = 0
-        AND i.created_at >= ? AND i.created_at < ?
-      UNION ALL
-      SELECT COALESCE(updated_at, created_at), amount FROM payments
-      WHERE supplier_id = ? AND type = 'booking' AND payment_method = 'external_provider' AND status = 'completed'
-        AND COALESCE(updated_at, created_at) >= ? AND COALESCE(updated_at, created_at) < ?
-    ) x GROUP BY m ORDER BY m`,
+  revenueByMonth: `SELECT DATE_FORMAT(x.d, '%Y-%m') AS m, SUM(x.amount) AS total FROM (${REVENUE}) x
+    WHERE x.amount > 0.009 GROUP BY m ORDER BY m`,
+  // O-SPA dashboard: the one revenue query every income figure is computed from (day × kind × payment method).
+  revenueRows: `SELECT DATE_FORMAT(x.d, '%Y-%m-%d') AS d, x.kind, x.method, SUM(x.amount) AS total, COUNT(*) AS cnt FROM (${REVENUE}) x
+    WHERE x.amount > 0.009 GROUP BY DATE_FORMAT(x.d, '%Y-%m-%d'), x.kind, x.method ORDER BY d`,
+  branchCandidates: BRANCH_CANDIDATES,
+  branchInfo: 'SELECT id, name, vat_percent FROM suppliers WHERE id = ?',
   sold: `SELECT COALESCE(au.display_name, b.created_by_username) AS name, b.created_by_username AS u, COUNT(*) AS n, SUM(b.total_price) AS total
     FROM bookings b LEFT JOIN admin_users au ON au.username = b.created_by_username
     WHERE b.supplier_id = ? AND b.status IN ('confirmed','completed') AND b.created_at >= ? AND b.created_at < ?
@@ -44,5 +75,4 @@ export const BUYZ_SQL = {
   leads: `SELECT COALESCE(ls.label, l.source, 'ללא מקור') AS source, COUNT(*) AS n
     FROM supplier_leads l LEFT JOIN supplier_lead_sources ls ON ls.supplier_id = l.supplier_id AND ls.source_key = l.source
     WHERE l.supplier_id = ? AND l.created_at >= ? AND l.created_at < ? GROUP BY source ORDER BY n DESC`,
-  ownerBusinesses: 'SELECT * FROM owner_businesses LIMIT 100',
 } as const;
