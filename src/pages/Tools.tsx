@@ -15,6 +15,7 @@ import { addDays, clock, shortDate, today } from '../lib/format';
 import { useGoogle } from '../lib/google';
 import { GoogleCard, RemindersCard, ReminderSheet } from './Planner';
 import { BizSettings } from './business/BizSettings';
+import { SystemConnections } from './business/IntegrationsPanel';
 import { SecurityCard } from './SecurityCard';
 import { isDark, setPrefs, usePrefs } from '../lib/prefs';
 import { AddButton, useCrud } from '../ui/crud';
@@ -731,7 +732,7 @@ export function SettingsPage() {
     { icon: BarChart3, name: 'Google Analytics & Search Console', keys: ['google_analytics'], desc: 'חיפושים בגוגל (קליקים, הופעות, מיקום) ונתוני GA4 משלימים', env: 'GOOGLE_SERVICE_ACCOUNT_JSON', ok: !!health?.google_analytics, to: '/marketing/sites', action: 'אתרים' },
     { icon: CalendarDays, name: 'Google Calendar', keys: ['google_calendar'], desc: 'סנכרון דו־כיווני של אירועים ומשימות עם היומן האישי', env: 'GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET', ok: !!health?.google_calendar || !!google.status?.connected, to: '/planner', action: 'יומן' },
     { icon: Clock, name: 'משימות מתוזמנות', desc: 'דוח בוקר, תזכורות בווטסאפ ובמייל, התראות וטעינת נתוני קמפיינים', env: 'CRON_SECRET · REMINDERS_KEY', ok: !!health?.cron, keys: ['cron'] },
-    { icon: Plus, name: 'מערכות העסקים (Buyz, מורנינג)', keys: ['business'], desc: 'הכנסות שנמשכות אוטומטית לכל עסק. המפתחות מוזנים למטה, ב"העסקים שלי"', env: 'INTEGRATIONS_KEY', ok: !DEMO },
+    { icon: Plus, name: 'מערכות העסקים (Buyz, מורנינג)', keys: ['business'], desc: 'הכנסות שנמשכות אוטומטית לכל עסק. המפתחות מוזנים למטה, ב"חיבורי המערכות"', env: 'INTEGRATIONS_KEY', ok: !DEMO },
   ];
   return (
     <>
@@ -776,6 +777,9 @@ export function SettingsPage() {
           )}
         </div>
       </Stagger>
+
+      <div id="systems" className="card-head" style={{ marginTop: 28, marginBottom: 12, padding: '0 4px', scrollMarginTop: 80 }}><div><h2>חיבורי המערכות</h2><div className="sub">המפתחות של Buyz ומורנינג, במקום אחד לכל המערכת</div></div></div>
+      <Stagger className="grid"><SystemConnections /></Stagger>
 
       <div id="biz" style={{ scrollMarginTop: 80 }}><BizSettings /></div>
 
