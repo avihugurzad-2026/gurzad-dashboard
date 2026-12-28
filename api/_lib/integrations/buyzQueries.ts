@@ -1,14 +1,19 @@
 import { HttpError } from '../server.js';
-import { BUYZ_SQL } from './buyzSql.js';
 
-// Named, read-only queries against the Buyz database, written from the Buyz data guide (Buyz's developer):
-// always filtered by supplier_id and a date range, aggregated, never touching secrets tables.
-// The same list is exported to PHP (scripts/gen-buyz-php.mjs → dashboard_ops.php) so it can run on the
-// Buyz server itself when the database port is closed to the outside. Params are positional (?).
+// Named, read-only queries of dashboard_ops.php on the Buyz server. The SQL lives only there (Buyz's developer
+// maintains it), so a new figure needs a new query name added to that file. Params are positional; `to` is exclusive.
+// The key can read every Buyz business: never pass a supplier id that is not this connection's own business,
+// a sibling in its network, or a confirmed O-SPA branch. What each query returns: docs/ospa/DATA.md §11.
 
-export { BUYZ_SQL };
-
-export type QueryName = keyof typeof BUYZ_SQL;
+export type QueryName =
+  | 'suppliers'          // [] every business: id, name, slug, city, network_id, is_active. Never send this list to the browser
+  | 'branchCandidates'   // []
+  | 'branchInfo'         // [sid]
+  | 'revenueByMonth' | 'revenueRows' // [sid, from, to, sid, from, to]
+  | 'sold' | 'treated' | 'cart' | 'hours' | 'participants' | 'leads' // [sid, from, to]
+  | 'fixedExpenses'      // [sid]
+  | 'percentExpenses'    // [sid, from, to], one calendar month per call
+  | 'bookings';          // [today, today, sid, from, to]
 export type Run = (name: QueryName, params?: unknown[]) => Promise<any[]>;
 
 const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
@@ -28,32 +33,37 @@ function windows() {
 async function staffPeriod(run: Run, sid: number, from: string, toExcl: string) {
   const p = [sid, from, toExcl];
   const [sold, treated, cart, hours] = await Promise.all([run('sold', p), run('treated', p), run('cart', p), run('hours', p)]);
-  // Merge by person: portal username when known, else name. NULL seller = sold online.
+  // Merge by person: portal username when known, else name. No seller: online bookings, unassigned product sales.
   const m = new Map<string, any>();
   const row = (key: string, name: string) => { if (!m.has(key)) m.set(key, { name, sold: 0, soldCount: 0, treatments: 0, treatmentsValue: 0, products: 0, productsCount: 0, hours: 0 }); return m.get(key); };
   for (const r of treated) { const x = row(str(r.u) || 'n:' + str(r.name), str(r.name)); x.treatments = num(r.n); x.treatmentsValue = num(r.total); }
-  for (const r of cart) { const x = row(str(r.u) || 'n:' + str(r.name), str(r.name)); x.products = num(r.total); x.productsCount = num(r.n); }
+  for (const r of cart) { const name = str(r.name) || 'ללא שיוך'; const x = row(str(r.u) || 'n:' + name, name); x.products = num(r.total); x.productsCount = num(r.n); }
   for (const r of hours) { const x = row(str(r.u) || 'n:' + str(r.name), str(r.name)); x.hours = Math.round(num(r.h) * 10) / 10; }
   for (const r of sold) { const key = str(r.u) || 'online'; const x = row(key, key === 'online' ? 'אונליין' : str(r.name) || key); x.sold = num(r.total); x.soldCount = num(r.n); }
   return [...m.values()].sort((a, b) => (b.sold + b.products) - (a.sold + a.products) || b.treatmentsValue - a.treatmentsValue);
 }
 
+const bySlug = (rows: any[], slug: string) => rows.find((r) => str(r.slug).toLowerCase() === slug.trim().toLowerCase());
+
 export async function buyzTest(run: Run, slug: string) {
-  const [s] = await run('supplier', [slug]);
+  const s = bySlug(await run('suppliers'), slug);
   if (!s) throw new HttpError(424, `לא נמצא עסק עם הכינוי "${slug}" ב־Buyz`);
   return `החיבור תקין · ${s.name}`;
 }
 
 /** Everything the dashboard shows for one Buyz business: ops snapshot + discovery of sibling branches. */
 export async function buyzSync(run: Run, slug: string) {
-  const [sup] = await run('supplier', [slug]);
+  const suppliers = await run('suppliers');
+  const sup = bySlug(suppliers, slug);
   if (!sup) throw new HttpError(424, 'העסק לא נמצא ב־Buyz');
-  const sid = num(sup.id);
+  const sid = num(sup.id), net = num(sup.network_id);
+  // No network (null or 0) means no siblings, not "every business without a network".
+  const network = net > 0 ? suppliers.filter((r: any) => num(r.network_id) === net && num(r.is_active) === 1) : [];
   const w = windows();
   const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(w.sixFrom + 'T12:00:00'); d.setMonth(d.getMonth() + k); return ym(d); });
   const revRows = await run('revenueByMonth', [sid, w.sixFrom, w.nextMonth, sid, w.sixFrom, w.nextMonth]);
   const revenue: Record<string, number> = Object.fromEntries(revRows.map((r: any) => [str(r.m), num(r.total)]));
-  const [items, parts, today, thisMonth, lastMonth, bookings, leads, network] = await Promise.all([
+  const [items, parts, today, thisMonth, lastMonth, bookings, leads, percent] = await Promise.all([
     run('fixedExpenses', [sid]),
     run('participants', [sid, w.sixFrom, w.nextMonth]),
     staffPeriod(run, sid, w.today, w.tomorrow),
@@ -61,20 +71,20 @@ export async function buyzSync(run: Run, slug: string) {
     staffPeriod(run, sid, w.lastFrom, w.monthFrom),
     run('bookings', [w.today, w.today, sid, w.monthFrom, w.nextMonth]),
     run('leads', [sid, w.monthFrom, w.nextMonth]),
-    run('network', [sid]).catch(() => []),
+    Promise.all(months.map((m, k) => run('percentExpenses', [sid, `${m}-01`, months[k + 1] ? `${months[k + 1]}-01` : w.nextMonth]))),
   ]);
   const participants: Record<string, number> = Object.fromEntries(parts.map((r: any) => [str(r.m), num(r.p)]));
-  const lines = items.filter((e: any) => e.is_active == null || num(e.is_active) === 1)
+  // Percent expenses arrive already calculated by Buyz (`cost`); fixedExpenses lists them too, so they are skipped there.
+  const fixed = items.filter((e: any) => (e.is_active == null || num(e.is_active) === 1) && ['fixed_monthly', 'per_participant'].includes(str(e.calc_type)))
     .map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: str(e.calc_type), amount: num(e.amount), rate: num(e.rate) }));
-  const byMonth = months.map((month) => {
-    let total = 0;
-    for (const l of lines) {
-      if (l.calc === 'per_participant') total += (l.rate || l.amount) * (participants[month] ?? 0);
-      else if (l.calc === 'percent') total += ((l.rate || l.amount) / 100) * (revenue[month] ?? 0);
-      else total += l.amount; // fixed_monthly
-    }
+  const active = percent.map((rows) => rows.filter((e: any) => num(e.is_active) === 1));
+  const byMonth = months.map((month, k) => {
+    let total = active[k].reduce((a: number, e: any) => a + num(e.cost), 0);
+    for (const l of fixed) total += l.calc === 'per_participant' ? (l.rate || l.amount) * (participants[month] ?? 0) : l.amount;
     return { month, total: Math.round(total) };
   });
+  // `amount` of a percent line = its cost so far this month
+  const lines = [...fixed, ...active[active.length - 1].map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: 'percent', amount: num(e.cost), rate: num(e.rate) }))];
   const st = Object.fromEntries(bookings.map((r: any) => [str(r.status), { n: num(r.n), today: num(r.today), upcoming: num(r.upcoming) }]));
   return {
     ops: {

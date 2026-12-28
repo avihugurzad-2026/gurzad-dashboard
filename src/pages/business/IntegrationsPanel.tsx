@@ -66,7 +66,7 @@ export function IntegrationsPanel({ biz }: { biz: Rec }) {
                 {open !== p.id && <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={() => setOpen(p.id)}><KeyRound size={14} />חיבור</button>}
               </>
             )}
-            {open === p.id && <ConnectForm biz={biz} p={p} onDone={(conns) => { setOpen(null); setData((d) => d && { ...d, connections: conns }); setBizConnections(biz.id, conns); }} onCancel={() => setOpen(null)} />}
+            {open === p.id && <ConnectForm biz={biz} p={p} onDone={(conns) => { setOpen(null); setData((d) => d && { ...d, connections: conns }); setBizConnections(biz.id, conns); act(p.id, 'sync'); }} onCancel={() => setOpen(null)} />}
             {err && busy === '' && open === null && <p className="neg" style={{ marginTop: 8 }}><CircleAlert size={14} /> {err}</p>}
           </Card>
         );
@@ -75,27 +75,10 @@ export function IntegrationsPanel({ biz }: { biz: Rec }) {
   );
 }
 
-const DB_LABELS: [string, RegExp][] = [['host', /^(שרת|host)$/i], ['port', /^(פורט|port)$/i], ['database', /^(מסד נתונים|מסד|database)$/i], ['user', /^(משתמש|שם משתמש|user)$/i], ['password', /^(סיסמה|סיסמא|password)$/i]];
-function splitDbDetails(text: string) {
-  const out: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*([^:]+?)\s*:\s*(\S+)\s*$/.exec(line);
-    const key = m && DB_LABELS.find(([, re]) => re.test(m[1]))?.[0];
-    if (key) out[key] = m![2];
-  }
-  return out;
-}
-
 function ConnectForm({ biz, p, onDone, onCancel }: { biz: Rec; p: ProviderInfo; onDone: (c: ConnectionView[]) => void; onCancel: () => void }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  /** Pasting the whole message ("שרת: … פורט: … סיסמה: …") into any field fills all of them. */
-  function pasteAll(e: React.ClipboardEvent) {
-    const got = splitDbDetails(e.clipboardData.getData('text'));
-    if (Object.keys(got).length < 2 || !p.fields.some((f) => f.key === 'host')) return;
-    e.preventDefault(); setFields((s) => ({ ...s, ...got }));
-  }
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg('');
     try {
@@ -105,8 +88,7 @@ function ConnectForm({ biz, p, onDone, onCancel }: { biz: Rec; p: ProviderInfo; 
     finally { setBusy(false); }
   }
   return (
-    <form onSubmit={submit} onPaste={pasteAll} className="form" style={{ marginTop: 14 }} autoComplete="off">
-      {p.id === 'buyzdb' && <p className="meta full">אפשר להדביק את כל הודעת פרטי החיבור בשדה הראשון, והשאר יתמלא לבד.</p>}
+    <form onSubmit={submit} className="form" style={{ marginTop: 14 }} autoComplete="off">
       {p.fields.map((f) => (
         <label key={f.key} className="field full">
           <span>{f.label}{f.optional ? ' (רשות)' : ''}</span>
