@@ -36,8 +36,8 @@ export function OspaPage() {
   if (err) body = <Stagger><Card className="lg-12"><Failed text={err} retry={load} /></Card></Stagger>;
   else if (!setup) body = <Loading />;
   else if (!setup.connected) body = (
-    <Stagger><Card className="lg-12"><Empty icon={Database} title="המסד של Buyz עוד לא מחובר"
-      text="מחברים פעם אחת בהגדרות ← העסקים שלי ← ״Buyz · מסד נתונים״. הסיסמה נשמרת מוצפנת בשרת ולא מוצגת שוב."
+    <Stagger><Card className="lg-12"><Empty icon={Database} title="Buyz עוד לא מחובר"
+      text="מחברים פעם אחת בהגדרות ← העסקים שלי ← ״Buyz · נתוני תפעול״. המפתח נשמר מוצפן בשרת ולא מוצג שוב."
       action={<Link className="btn btn-primary" to="/settings">להגדרות</Link>} /></Card></Stagger>
   );
   else if (!setup.branches) body = setup.owner ? <PickBranches onDone={load} /> : <Stagger><Card className="lg-12"><Empty icon={Store} title="הסניפים עוד לא אושרו" text="בעל המערכת צריך לאשר את שני הסניפים." /></Card></Stagger>;
@@ -45,7 +45,7 @@ export function OspaPage() {
 
   return (
     <div className="ospa">
-      <PageHead tag="ניהול עסקים" tone={TONE} title="O-SPA" sub="הסניפים יחד, ישירות מהמסד של Buyz" />
+      <PageHead tag="ניהול עסקים" tone={TONE} title="O-SPA" sub="הסניפים יחד, ישירות מ־Buyz" />
       {body}
     </div>
   );
@@ -71,7 +71,7 @@ function PickBranches({ onDone }: { onDone: () => void }) {
       <Card className="lg-8 md-12">
         <CardHead title="אלה שני הסניפים שלך?" sub="הדשבורד יקרא נתונים רק מהסניפים שתאשר כאן" />
         {!list && !err && <p className="meta" aria-busy>מחפש את הסניפים ב־Buyz…</p>}
-        {list?.length === 0 && <p>לא נמצאו סניפים של O-SPA במסד.</p>}
+        {list?.length === 0 && <p>לא נמצאו סניפים של O-SPA ב־Buyz.</p>}
         <div className="list inset">
           {list?.map((c) => {
             const on = ids.includes(c.id);

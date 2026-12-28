@@ -4,7 +4,7 @@ import type { Run } from './_lib/integrations/buyzQueries.js';
 import { branchTotals, candidates, hasError, overview } from './_lib/ospa.js';
 import { isDate, MAX_DAYS, PERIODS, periodRange, type Branch, type Overview, type Period, type Setup, type Verify } from '../shared/ospa.js';
 
-// GET  ?view=setup                                   → is the Buyz database connected, and which branches were confirmed
+// GET  ?view=setup                                   → is Buyz connected, and which branches were confirmed
 // GET  ?view=candidates                              → suppliers that may be the two branches (owner only)
 // GET  ?view=verify                                  → last month's income per branch, next to Buyz's own figure
 // GET  ?view=overview&branch=all|<id>&period=&from=&to=
@@ -42,7 +42,7 @@ async function cached(c: Conn, kind: string, ttlMs: number, make: () => Promise<
 /** Income of a month as Buyz's own revenue API reported it, by branch slug (from the existing Buyz connections). */
 async function buyzReported(workspaceId: string, month: string): Promise<Record<string, number>> {
   const { data } = await sbAdmin().from('gd_integration_connections').select('business_id, provider, config, gd_integration_snapshots(kind, data)')
-    .eq('workspace_id', workspaceId).in('provider', ['buyz', 'buyzdb', 'buyzops']).eq('gd_integration_snapshots.kind', 'revenue');
+    .eq('workspace_id', workspaceId).in('provider', ['buyz', 'buyzops']).eq('gd_integration_snapshots.kind', 'revenue');
   const slugOf = new Map((data ?? []).filter((x: any) => x.provider !== 'buyz').map((x: any) => [x.business_id, String(x.config?.slug || 'ospa')]));
   const out: Record<string, number> = {};
   for (const x of (data ?? []) as any[]) {
