@@ -84,7 +84,7 @@ export type OpsStaff = { name: string; sold: number; soldCount: number; treatmen
 export type OpsSnapshot = {
   months: string[];
   revenue: Record<string, number>;
-  expenses: { byMonth: { month: string; total: number }[]; lines: { label: string; calc: string; amount: number; rate: number }[] };
+  expenses: { byMonth: { month: string; total: number }[]; lines: { label: string; calc: string; amount: number; rate: number }[]; percentCost?: Record<string, number> };
   staff: { today: OpsStaff[]; thisMonth: OpsStaff[]; lastMonth: OpsStaff[] };
   bookings: { today: number; upcoming: number; done: number; cancelled: number; noShow: number };
   leads: { source: string; count: number }[];

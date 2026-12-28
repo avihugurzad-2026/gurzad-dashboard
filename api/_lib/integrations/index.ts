@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
-import { env, HttpError, sbAdmin } from '../server.js';
-import { providerById, type ConnectionView } from '../../../shared/integrations.js';
+import { env, HttpError, israelDay, sbAdmin } from '../server.js';
+import { providerById, type ConnectionView, type OpsSnapshot } from '../../../shared/integrations.js';
 import { buyz } from './buyz.js';
 import { morning } from './morning.js';
 import { buyzops } from './buyzops.js';
@@ -9,32 +9,23 @@ import type { Run } from './buyzQueries.js';
 // Generic per-business integrations. Each provider is an Adapter; secrets are sealed with INTEGRATIONS_KEY
 // and live in gd_integration_connections (service role only). The browser never receives a secret back.
 
+/** This connection's earlier snapshot of the same day, so closed months are not read again. */
+type Prev = OpsSnapshot | null;
+
 export type Adapter = {
   /** When a provider has several secret fields, how to pack them into one sealed value. */
   combineSecret?: (secrets: Record<string, string>) => string;
   /** Cheap call that proves the credentials work. Returns a short Hebrew status line. */
   test(config: Record<string, string>, secret: string): Promise<string>;
   /** Pull data; returns snapshots keyed by kind (e.g. { revenue: {...} }). */
-  sync(config: Record<string, string>, secret: string): Promise<Record<string, unknown>>;
+  sync(config: Record<string, string>, secret: string, prev?: Prev): Promise<Record<string, unknown>>;
   /** buyzops: run named read-only queries. The caller closes it. */
   session?(config: Record<string, string>, secret: string): Promise<{ run: Run; close(): Promise<unknown> }>;
 };
 const ADAPTERS: Record<string, Adapter> = { buyz, morning, buyzops };
 
-const STALE_MS = 15 * 60e3; // re-sync on view when the last sync is older than 15 minutes
-
-type SyncState = { id: string; provider: string; status: string; last_sync_at: string | null };
-/**
- * STALE_OPS: which connections to re-sync in this request. A buyzops sync makes about 25 calls, and Cloudflare's
- * free plan allows 50 per request, so at most one runs each time: working ones first, then the oldest.
- * The next poll or cron run takes the next branch.
- */
-function due<T extends SyncState>(conns: T[]): T[] {
-  const stale = conns.filter((c) => !c.last_sync_at || Date.now() - Date.parse(c.last_sync_at) > STALE_MS);
-  const ops = stale.filter((c) => c.provider === 'buyzops')
-    .sort((a, b) => Number(a.status === 'error') - Number(b.status === 'error') || (a.last_sync_at ?? '').localeCompare(b.last_sync_at ?? ''));
-  return [...stale.filter((c) => c.provider !== 'buyzops'), ...ops.slice(0, 1)];
-}
+const STALE_MS = 15 * 60e3; // never ask an external system automatically more often than this
+const FULL_MS = 60 * 60e3;  // buyzops without the `changes` query: a blind full pull at most once an hour
 
 function key() {
   const k = env('INTEGRATIONS_KEY');
@@ -102,7 +93,7 @@ export async function connect(workspaceId: string, userId: string, businessId: s
     const { error: e } = await sb.from('gd_integration_connections').update({ ...sealed, last_sync_at: null }).eq('workspace_id', workspaceId).eq('provider', provider).neq('business_id', businessId);
     if (e) throw e;
   }
-  return { message }; // the browser asks for the first sync in its own request (see STALE_OPS)
+  return { message }; // the browser asks for the first sync in its own request (see refreshOps)
 }
 
 /**
@@ -139,7 +130,10 @@ async function syncOne(connectionId: string) {
   const { data: c } = await sb.from('gd_integration_connections').select('id, workspace_id, business_id, provider, config, secret_enc, key_hint, created_by').eq('id', connectionId).single();
   if (!c?.secret_enc) throw new HttpError(409, 'החיבור מנותק');
   try {
-    const snaps = await adapter(c.provider).sync((c.config ?? {}) as Record<string, string>, open(c.secret_enc));
+    const { data: old } = c.provider === 'buyzops'
+      ? await sb.from('gd_integration_snapshots').select('data, fetched_at').eq('connection_id', c.id).eq('kind', 'ops').maybeSingle() : { data: null };
+    const prev = old && israelDay(new Date(old.fetched_at)) === israelDay() ? (old.data as OpsSnapshot) : null;
+    const snaps = await adapter(c.provider).sync((c.config ?? {}) as Record<string, string>, open(c.secret_enc), prev);
     const now = new Date().toISOString();
     const rows = Object.entries(snaps).map(([kind, data]) => ({ connection_id: c.id, kind, data, fetched_at: now }));
     if (rows.length) { const { error } = await sb.from('gd_integration_snapshots').upsert(rows, { onConflict: 'connection_id,kind' }); if (error) throw error; }
@@ -158,37 +152,90 @@ export async function sync(workspaceId: string, businessId: string, provider: st
   await syncOne(data.id);
 }
 
-/** Connections of one business, without secrets. Re-syncs stale connected ones first (best effort). */
-export async function list(workspaceId: string, businessId: string, refresh = true): Promise<ConnectionView[]> {
+type Conn = { id: string; provider: string; status: string; last_sync_at: string | null; secret_enc: string };
+const age = (at: string | null | undefined) => (at ? Date.now() - Date.parse(at) : Infinity);
+const snapshot = (id: string, kind: string, data: unknown, at: string) =>
+  sbAdmin().from('gd_integration_snapshots').upsert({ connection_id: id, kind, data, fetched_at: at }, { onConflict: 'connection_id,kind' });
+
+/** Pull what is due in one workspace. Errors are recorded per connection. */
+async function refresh(workspaceId: string, conns: Conn[]) {
+  const live = conns.filter((c) => c.secret_enc && c.status !== 'disconnected');
+  const ops = live.filter((c) => c.provider === 'buyzops');
+  return Promise.allSettled([
+    ...live.filter((c) => c.provider !== 'buyzops' && age(c.last_sync_at) > STALE_MS).map((c) => syncOne(c.id)),
+    ...(ops.length ? [refreshOps(workspaceId, ops)] : []),
+  ]);
+}
+
+/** One round over the Buyz branches: `rows` = what `changes` answered, `seen` = that answer when a branch was last pulled. */
+type Round = { rows: Record<string, string> | null; seen: Record<string, string>; pending: string[] };
+
+/**
+ * Keeps the load on Buyz low. At most every 15 minutes one light `changes` query asks what moved in all the branches,
+ * and only a branch that moved is pulled in full (plus every branch once a day, for past months). One branch per
+ * request, because a full pull is up to 25 calls and Cloudflare's free plan allows 50; the next poll takes the next one.
+ */
+async function refreshOps(workspaceId: string, ops: Conn[]) {
   const sb = sbAdmin();
-  const load = () => sb.from('gd_integration_connections')
-    .select('id, provider, status, key_hint, last_sync_at, last_error, secret_enc, gd_integration_snapshots(kind, data, fetched_at)')
-    .eq('workspace_id', workspaceId).eq('business_id', businessId)
-    .not('gd_integration_snapshots.kind', 'like', 'ospa:%'); // cached O-SPA screens, served by /api/ospa only
-  let { data, error } = await load();
-  if (error) throw error;
-  if (refresh) {
-    const stale = due((data ?? []).filter((c: any) => c.secret_enc && c.status !== 'disconnected') as any[]);
-    if (stale.length) {
-      await Promise.allSettled(stale.map((c: any) => syncOne(c.id)));
-      ({ data, error } = await load());
-      if (error) throw error;
-    }
+  const main = await buyzConnection(workspaceId);
+  if (!main) return;
+  const { data: saved } = await sb.from('gd_integration_snapshots').select('data, fetched_at').eq('connection_id', main.id).eq('kind', 'ospa:changes').maybeSingle();
+  const round: Round = (saved?.data as Round) ?? { rows: null, seen: {}, pending: [] };
+  let at: string = saved?.fetched_at ?? '';
+  const { data: found } = await sb.from('gd_integration_snapshots').select('connection_id, data').in('connection_id', ops.map((c) => c.id)).eq('kind', 'discovery');
+  const sid = Object.fromEntries((found ?? []).map((x: any) => [x.connection_id, String(x.data?.self?.id ?? '')]));
+
+  if (!round.pending.length && age(at) > STALE_MS) {
+    const newDay = !at || israelDay(new Date(at)) !== israelDay();
+    at = new Date().toISOString();
+    round.rows = sid[main.id] ? await changes(main, sid[main.id]) : null;
+    const same = (c: Conn) => !newDay && c.status === 'connected' && !!c.last_sync_at
+      && (round.rows ? !!round.rows[sid[c.id]] && round.rows[sid[c.id]] === round.seen[c.id] : age(c.last_sync_at) < FULL_MS);
+    round.pending = ops.filter((c) => !same(c)).sort((a, b) => age(b.last_sync_at) - age(a.last_sync_at)).map((c) => c.id);
+    const checked = round.rows ? ops.filter(same).map((c) => c.id) : [];
+    if (checked.length) await sb.from('gd_integration_connections').update({ last_sync_at: at }).in('id', checked); // nothing new = up to date
+    await snapshot(main.id, 'ospa:changes', round, at);
   }
+  // A branch that was just added has no data yet, so it does not wait for the next round.
+  const next = round.pending.find((id) => ops.some((c) => c.id === id)) ?? ops.find((c) => !c.last_sync_at && c.status === 'connected')?.id;
+  if (!next) return;
+  round.pending = round.pending.filter((id) => id !== next);
+  if (at) await snapshot(main.id, 'ospa:changes', round, at); // before the pull, so a parallel request does not repeat it
+  await syncOne(next);
+  if (at && round.rows?.[sid[next]]) { round.seen[next] = round.rows[sid[next]]; await snapshot(main.id, 'ospa:changes', round, at); }
+}
+
+/** Fingerprint per supplier id; null while dashboard_ops.php has no `changes` query (or it fails). */
+async function changes(main: NonNullable<Awaited<ReturnType<typeof buyzConnection>>>, sid: string): Promise<Record<string, string> | null> {
+  try {
+    const s = await main.session();
+    try { return Object.fromEntries((await s.run('changes', [Number(sid)])).map(({ id, ...rest }: any) => [String(id), JSON.stringify(rest)])); }
+    finally { await s.close(); }
+  } catch { return null; }
+}
+
+/** Connections of one business, without secrets, as last pulled. */
+export async function list(workspaceId: string, businessId: string): Promise<ConnectionView[]> {
+  const sb = sbAdmin();
+  const { data, error } = await sb.from('gd_integration_connections')
+    .select('id, provider, status, key_hint, last_sync_at, last_error, gd_integration_snapshots(kind, data, fetched_at)')
+    .eq('workspace_id', workspaceId).eq('business_id', businessId)
+    .not('gd_integration_snapshots.kind', 'like', 'ospa:%'); // O-SPA cache and sync state stay on the server
+  if (error) throw error;
   return (data ?? []).map((c: any) => ({
     provider: c.provider, status: c.status, keyHint: c.key_hint, lastSyncAt: c.last_sync_at, lastError: c.last_error,
     snapshots: Object.fromEntries((c.gd_integration_snapshots ?? []).map((x: any) => [x.kind, { data: x.data, fetchedAt: x.fetched_at }])),
   }));
 }
 
-/** Connections of every business in the workspace, keyed by business id (stale ones re-synced first). */
+/** Connections of every business in the workspace, keyed by business id (what is due is pulled first). */
 export async function listAll(workspaceId: string): Promise<Record<string, ConnectionView[]>> {
   const { data, error } = await sbAdmin().from('gd_integration_connections').select('id, business_id, provider, status, last_sync_at, secret_enc').eq('workspace_id', workspaceId);
   if (error) throw error;
-  await Promise.allSettled(due((data ?? []).filter((c: any) => c.secret_enc && c.status !== 'disconnected') as any[]).map((c) => syncOne(c.id)));
+  await refresh(workspaceId, (data ?? []) as any[]);
   const ids = [...new Set((data ?? []).map((r: any) => r.business_id as string))];
   const out: Record<string, ConnectionView[]> = {};
-  await Promise.all(ids.map(async (id) => { out[id] = await list(workspaceId, id, false); }));
+  await Promise.all(ids.map(async (id) => { out[id] = await list(workspaceId, id); }));
   return out;
 }
 
@@ -206,9 +253,10 @@ export async function buyzConnection(workspaceId: string) {
 
 /** Cron (several runs a night, see cloudflare/worker.ts): pull the connections that are due. Errors are recorded per connection. */
 export async function syncAll() {
-  const { data, error } = await sbAdmin().from('gd_integration_connections').select('id, provider, status, last_sync_at').neq('status', 'disconnected').neq('secret_enc', '');
+  const { data, error } = await sbAdmin().from('gd_integration_connections').select('id, workspace_id, provider, status, last_sync_at, secret_enc').neq('status', 'disconnected').neq('secret_enc', '');
   if (error) throw error;
-  const r = await Promise.allSettled(due((data ?? []) as any[]).map((c) => syncOne(c.id)));
+  const r: PromiseSettledResult<unknown>[] = [];
+  for (const ws of new Set((data ?? []).map((c: any) => c.workspace_id as string))) r.push(...await refresh(ws, (data ?? []).filter((c: any) => c.workspace_id === ws) as any[]));
   await sbAdmin().from('gd_integration_snapshots').delete().like('kind', 'ospa:%').lt('fetched_at', new Date(Date.now() - 2 * 864e5).toISOString()); // expired cache
   return { total: r.length, ok: r.filter((x) => x.status === 'fulfilled').length };
 }

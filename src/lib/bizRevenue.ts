@@ -5,7 +5,7 @@ import type { ConnectionView, OpsSnapshot, ProviderInfo, RevenueSnapshot } from 
 
 // Live revenue pulled from each business's connected systems (Buyz, Morning…).
 // Fetched once per app session, refreshed every few minutes while the app is open and when the tab
-// becomes visible again. The server re-syncs a connection when its data is older than 15 minutes,
+// becomes visible again. This only reads what our server saved; the server itself asks Buyz at most every 15 minutes,
 // and a daily cron keeps it fresh even when nobody opens the app.
 
 type State = { providers: ProviderInfo[]; byBusiness: Record<string, ConnectionView[]>; loadedAt: number };
