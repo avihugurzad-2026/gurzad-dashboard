@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Megaphone, Pencil, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
+import { ArrowUpDown, Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Megaphone, Pencil, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
 import { isAdigitalBusiness } from './MetaCampaignsPage';
 import { RevenueView } from './IntegrationsPanel';
 import { TeamView } from './TeamView';
+import { BizOrderSheet } from './BizOrder';
 import { externalExpense, incomeFor, useBizOps, useBizRevenue } from '../../lib/bizRevenue';
 import type { Rec } from '../../data/types';
-import { canSee, useCollection, useDerived, store } from '../../data/store';
+import { canSee, getAccess, useCollection, useDerived, store } from '../../data/store';
 import { bizSummary, gross, invoiceState, needsAllocation, vatRate } from '../../data/derive';
 import { daysUntil, money, percent, shortDate } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
@@ -42,6 +43,7 @@ export function BusinessArea() {
   const nav = useNavigate();
   const businesses = useCollection('businesses');
   const bizCrud = useCrud('businesses');
+  const [ordering, setOrdering] = useState(false);
   const biz = businesses.find((b) => b.id === bizId) ?? businesses[0];
 
   useEffect(() => { if (!bizId && biz) nav(`/business/${biz.id}`, { replace: true }); }, [bizId, biz, nav]);
@@ -83,10 +85,12 @@ export function BusinessArea() {
           );
         })}
         <button className="chip" onClick={() => bizCrud.openNew()} style={{ borderStyle: 'dashed' }}><Plus size={14} />עסק חדש</button>
+        {businesses.length > 1 && getAccess().role !== 'viewer' && <button className="chip" onClick={() => setOrdering(true)} style={{ borderStyle: 'dashed' }}><ArrowUpDown size={14} />שינוי סדר</button>}
       </div>
 
       <div className="subnav"><PillTabs id="biz" items={tabsForBiz} value={tab as any} onChange={(v) => nav(v === 'meta-campaigns' ? `/business/${biz.id}/meta-campaigns` : `/business/${biz.id}${v === 'overview' ? '' : '/' + v}`)} /></div>
       <TabBody id={biz.id + tab}><View biz={biz} /></TabBody>
+      <BizOrderSheet open={ordering} onClose={() => setOrdering(false)} />
       {bizCrud.sheet}
     </>
   );
