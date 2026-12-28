@@ -1,8 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Briefcase, Building2, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Home, Wallet } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { alerts, bizSummary, homeMonth, homeTrend, portfolio, upcoming, vatRate } from '../data/derive';
-import { externalExpense, incomeFor, opsOf, revenueOf, useBizRevenueState } from '../lib/bizRevenue';
+import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, upcoming, vatRate } from '../data/derive';
+import { moneyOf, opsOf, useBizRevenueState } from '../lib/bizRevenue';
 import { canSee, useCollection, useDerived } from '../data/store';
 import { greeting, money, moneyRaw, percent, relDay, shortDate } from '../lib/format';
 import { usePrefs } from '../lib/prefs';
@@ -22,11 +22,12 @@ export function Overview() {
   const d = useDerived(() => {
     const hm = homeMonth();
     const trend = homeTrend();
-    const biz = businesses.map((b) => ({ b, s: bizSummary(b.id, incomeFor(revenueOf(rev, b.id), opsOf(rev, b.id), vatRate), externalExpense(opsOf(rev, b.id))) }));
+    const biz = bizSummaries(businesses, (id) => moneyOf(rev, id, vatRate));
     const pf = portfolio();
-    const bizProfit = biz.reduce((a, x) => a + x.s.cur.profit * ((x.b.owner_pct ?? 100) / 100), 0);
-    const bizProfitPrev = biz.reduce((a, x) => a + x.s.prev.profit * ((x.b.owner_pct ?? 100) / 100), 0);
-    return { hm, trend, biz, pf, bizProfit, bizProfitPrev, list: alerts(), up: upcoming(14), up30: upcoming(30) };
+    const bizProfit = biz.reduce((a, x) => a + (x.mine.slice(-1)[0] ?? 0), 0);
+    const bizProfitPrev = biz.reduce((a, x) => a + (x.mine.slice(-2)[0] ?? 0), 0);
+    const noPay = businesses.some((b) => { const o = opsOf(rev, b.id); return !!o && o.expenses.payroll?.[o.months[o.months.length - 1]] == null; });
+    return { hm, trend, biz, pf, bizProfit, bizProfitPrev, noPay, list: alerts(), up: upcoming(14), up30: upcoming(30) };
   }, [businesses, prefs.hide, rev]);
 
   const net = d.hm.income - d.hm.spent;
@@ -112,8 +113,8 @@ export function Overview() {
         {canSee('business') && <Card className="lg-4 md-6" to="/business">
           <div className="spread" style={{ alignItems: 'flex-start' }}>
             <Kpi label="עסקים · הרווח שלי החודש" icon={Briefcase} tone={TONE.business} value={businesses.length ? money(d.bizProfit) : 'אין נתונים עדיין'}
-              delta={d.bizProfitPrev ? (d.bizProfit - d.bizProfitPrev) / Math.abs(d.bizProfitPrev) : null} foot="מול חודש קודם" />
-            <span className="hide-md"><Spark values={d.biz[0]?.s.series.map((_, i) => d.biz.reduce((a, x) => a + x.s.series[i].profit * ((x.b.owner_pct ?? 100) / 100), 0)) ?? []} /></span>
+              delta={d.bizProfitPrev ? (d.bizProfit - d.bizProfitPrev) / Math.abs(d.bizProfitPrev) : null} foot={d.noPay ? 'לפני שכר עובדים, עוד לא התקבל מ־Buyz' : 'מול חודש קודם'} />
+            <span className="hide-md"><Spark values={d.biz[0]?.s.series.map((_, i) => d.biz.reduce((a, x) => a + x.mine[i], 0)) ?? []} /></span>
           </div>
           <div className="chips" style={{ marginTop: 14 }}>
             {d.biz.map(({ b, s }) => <Badge key={b.id} kind={s.overdue.length ? 'warn' : 'none'}>{b.name}{s.overdue.length ? ` · ${s.overdue.length} באיחור` : ''}</Badge>)}

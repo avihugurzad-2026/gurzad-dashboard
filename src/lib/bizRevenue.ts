@@ -95,6 +95,12 @@ export function externalExpense(ops: OpsSnapshot | null): Record<string, number>
   return Object.fromEntries((ops?.expenses.byMonth ?? []).map((m) => [m.month, m.total]));
 }
 
+/** Income and expenses the connected systems report for one business. */
+export function moneyOf(s: State, bizId: string, vatRate: (date: string) => number) {
+  const ops = opsOf(s, bizId);
+  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops) };
+}
+
 /** Monthly income before VAT: from the revenue API when connected, else from the Buyz database (invoices incl. VAT). */
 export function incomeFor(revs: BizRevenue[], ops: OpsSnapshot | null, vatRate: (date: string) => number): Record<string, number> {
   if (revs.length) return externalIncome(revs, vatRate);
