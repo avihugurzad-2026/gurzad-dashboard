@@ -15,6 +15,7 @@ import invite from '../api/invite';
 import marketing from '../api/marketing';
 import mfa from '../api/mfa';
 import notify from '../api/notify';
+import ospa from '../api/ospa';
 import push from '../api/push';
 import statusCheck from '../api/status-check';
 import t from '../api/t';
@@ -36,7 +37,7 @@ interface Env {
 }
 
 const ROUTES: Record<string, (req: any, res: any) => unknown> = {
-  google, health, integrations, invite, marketing, mfa, notify, push,
+  google, health, integrations, invite, marketing, mfa, notify, ospa, push,
   'status-check': statusCheck, t, tenant, 'whatsapp-webhook': whatsappWebhook,
   'auth/send-otp': sendOtp, 'auth/verify-otp': verifyOtp,
 };

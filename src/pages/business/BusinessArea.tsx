@@ -34,6 +34,9 @@ export function bizTabs(isAgency: boolean) {
   return tabs;
 }
 
+/** A Buyz branch of O-SPA: linked by slug, or by its name before the database is connected. */
+const isOspa = (b: Rec) => !!b.buyz_slug || /o[\s-]?spa|או[\s-]?ספא/i.test(b.name || '');
+
 export function BusinessArea() {
   const { bizId, tab = 'overview' } = useParams();
   const nav = useNavigate();
@@ -59,6 +62,7 @@ export function BusinessArea() {
   return (
     <>
       <PageHead tag="ניהול עסקים" tone={TONE} title={biz.name} sub={<>{biz.kind}{biz.owner_pct != null && biz.owner_pct < 100 ? ` · החלק שלי ${biz.owner_pct}%` : ''}</>}>
+        {isOspa(biz) && <button className="btn btn-primary" onClick={() => nav('/business/ospa')}><LayoutGrid size={15} />דשבורד O-SPA</button>}
         {isAgency && !hidden.includes('meta-campaigns') && (
           <button className="btn btn-primary" onClick={() => nav(`/business/${biz.id}/meta-campaigns`)}>
             <Megaphone size={15} />ניהול קמפיינים במטא

@@ -62,21 +62,19 @@ try {
     $st->execute($nets);
     foreach ($st->fetchAll() as $r) $allowed[(int)$r['id']] = true;
   }
+  foreach ($db->query($Q['branchCandidates'])->fetchAll() as $r) $allowed[(int)$r['id']] = true;
   if ($name === 'supplier') {
     $st = $db->prepare('SELECT id FROM suppliers WHERE slug = ? LIMIT 1'); $st->execute($params); $id = (int)($st->fetchColumn() ?: 0);
     if (!isset($allowed[$id])) out(403, ['ok' => false, 'error' => 'business not allowed']);
-  } elseif ($name !== 'ownerBusinesses') {
-    // the supplier id is the first int param, except 'bookings' where it is the third
-    $sid = (int)($name === 'bookings' ? ($params[2] ?? 0) : ($params[0] ?? 0));
-    if (!isset($allowed[$sid])) out(403, ['ok' => false, 'error' => 'business not allowed']);
+  } elseif ($name !== 'branchCandidates') {
+    // every supplier id in the parameters must be allowed: first param, third in 'bookings', first and fourth in the income queries
+    $at = $name === 'bookings' ? [2] : (in_array($name, ['revenueRows', 'revenueByMonth'], true) ? [0, 3] : [0]);
+    foreach ($at as $i) if (!isset($allowed[(int)($params[$i] ?? 0)])) out(403, ['ok' => false, 'error' => 'business not allowed']);
   }
 
   $st = $db->prepare($Q[$name]);
   $st->execute($params);
   $rows = $st->fetchAll();
-  if ($name === 'ownerBusinesses') {
-    $rows = array_map(function ($r) { return array_filter($r, function ($k) { return !preg_match('/key|secret|token|pass|hash|otp|cookie|session/i', $k); }, ARRAY_FILTER_USE_KEY); }, $rows);
-  }
   out(200, ['ok' => true, 'rows' => $rows]);
 } catch (Throwable $e) {
   error_log('dashboard_ops: ' . $e->getMessage());

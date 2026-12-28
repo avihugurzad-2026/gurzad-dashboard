@@ -21,3 +21,4 @@
 - `scripts/sync-from-obsidian.js` — **ישן ומיושן**, להחליף לפי סעיף 6 במפרט.
 - `supabase/migrations/` — סכמה (ליצור).
 - `docs/BUILD-SPEC.md`, `docs/research/*` — מפרט ומחקר.
+- `docs/ospa/DATA.md` — דשבורד O-SPA: מקור האמת למבנה הנתונים של Buyz ולכללי החישוב. לקרוא לפני כל שינוי ב־`/business/ospa`, ולעדכן בכל דבר חדש שלמדנו.

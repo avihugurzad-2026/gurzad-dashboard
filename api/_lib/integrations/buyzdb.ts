@@ -39,6 +39,10 @@ async function connect(config: Record<string, string>, password: string) {
 }
 
 export const buyzdb: Adapter = {
+  async session(config, secret) {
+    const c = await connect(config, secret);
+    return { run: runner(c), close: () => c.end().catch(() => undefined) };
+  },
   async test(config, secret) {
     const c = await connect(config, secret);
     try { return await buyzTest(runner(c), config.slug || 'ospa'); } finally { await c.end().catch(() => null); }
@@ -49,4 +53,4 @@ export const buyzdb: Adapter = {
   },
 };
 
-const runner = (c: mysql.Connection): Run => async (name, params = []) => (await c.query(BUYZ_SQL[name], params))[0] as any[];
+const runner = (c: mysql.Connection): Run => async (name, params = []) => (await c.query({ sql: BUYZ_SQL[name], timeout: 20000 }, params))[0] as any[];

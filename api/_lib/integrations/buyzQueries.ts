@@ -14,7 +14,6 @@ export type Run = (name: QueryName, params?: unknown[]) => Promise<any[]>;
 const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const str = (v: unknown) => (v == null ? '' : String(v));
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-const SECRET = /key|secret|token|pass|hash|otp|cookie|session/i;
 
 function windows() {
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
@@ -54,7 +53,7 @@ export async function buyzSync(run: Run, slug: string) {
   const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(w.sixFrom + 'T12:00:00'); d.setMonth(d.getMonth() + k); return ym(d); });
   const revRows = await run('revenueByMonth', [sid, w.sixFrom, w.nextMonth, sid, w.sixFrom, w.nextMonth]);
   const revenue: Record<string, number> = Object.fromEntries(revRows.map((r: any) => [str(r.m), num(r.total)]));
-  const [items, parts, today, thisMonth, lastMonth, bookings, leads, network, ownerRows] = await Promise.all([
+  const [items, parts, today, thisMonth, lastMonth, bookings, leads, network] = await Promise.all([
     run('fixedExpenses', [sid]),
     run('participants', [sid, w.sixFrom, w.nextMonth]),
     staffPeriod(run, sid, w.today, w.tomorrow),
@@ -63,7 +62,6 @@ export async function buyzSync(run: Run, slug: string) {
     run('bookings', [w.today, w.today, sid, w.monthFrom, w.nextMonth]),
     run('leads', [sid, w.monthFrom, w.nextMonth]),
     run('network', [sid]).catch(() => []),
-    run('ownerBusinesses').catch(() => []),
   ]);
   const participants: Record<string, number> = Object.fromEntries(parts.map((r: any) => [str(r.m), num(r.p)]));
   const lines = items.filter((e: any) => e.is_active == null || num(e.is_active) === 1)
@@ -92,7 +90,6 @@ export async function buyzSync(run: Run, slug: string) {
     discovery: {
       self: { id: sid, slug },
       network: network.map((r: any) => ({ id: num(r.id), name: str(r.name), slug: str(r.slug) })),
-      ownerBusinesses: ownerRows.map((r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => !SECRET.test(k)).map(([k, v]) => [k, v == null ? null : String(v).slice(0, 120)]))),
     },
   };
 }
