@@ -6,9 +6,8 @@ import { Card, CardHead, Stagger, Toggle, spring } from '../../ui/kit';
 import type { Rec } from '../../data/types';
 import { bizTabs } from './BusinessArea';
 import { isAdigitalBusiness } from './MetaCampaignsPage';
-import { IntegrationsPanel } from './IntegrationsPanel';
 
-/** Settings → per business: my ownership share and the API keys of its systems (Buyz, Morning…). */
+/** Settings → per business: my ownership share and which tabs it shows (keys: SystemConnections). */
 export function BizSettings() {
   const businesses = useCollection('businesses');
   const [id, setId] = useState<string | null>(null);
@@ -17,7 +16,7 @@ export function BizSettings() {
   return (
     <>
       <div className="card-head" style={{ marginTop: 28, marginBottom: 12, padding: '0 4px' }}>
-        <div><h2>העסקים שלי</h2><div className="sub">אחוז הבעלות שלך, ומפתחות API של המערכות של כל עסק. הנתונים מתעדכנים לבד ומוצגים בדף העסק.</div></div>
+        <div><h2>העסקים שלי</h2><div className="sub">אחוז הבעלות שלך, ומה מוצג בדף של כל עסק.</div></div>
       </div>
       <div className="chips" style={{ marginBottom: 14 }} role="group" aria-label="בחירת עסק">
         {businesses.map((b) => {
@@ -33,7 +32,6 @@ export function BizSettings() {
       <Stagger key={biz.id}>
         <OwnershipCard bizId={biz.id} name={biz.name} pct={biz.owner_pct ?? 100} />
         <TabsCard biz={biz} />
-        <IntegrationsPanel biz={biz} />
       </Stagger>
     </>
   );

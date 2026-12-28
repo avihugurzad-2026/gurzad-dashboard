@@ -20,7 +20,7 @@ export function TeamView({ biz }: { biz: Rec }) {
 function ApiTeam({ biz }: { biz: Rec }) {
   const revs = useBizRevenue(biz.id).filter((r) => r.snap.staff || r.snap.today);
   const [period, setPeriod] = useState<'today' | 'month' | 'last'>('today');
-  if (!revs.length) return <Stagger><Card className="lg-12"><Empty icon={Users} title="אין נתונים עדיין" text="הנתונים מגיעים מ־Buyz אחרי הסנכרון הבא (עד כמה דקות). אם העסק לא מחובר, מחברים בהגדרות ← העסקים שלי." /></Card></Stagger>;
+  if (!revs.length) return <Stagger><Card className="lg-12"><Empty icon={Users} title="אין נתונים עדיין" text="הנתונים מגיעים מ־Buyz אחרי הסנכרון הבא (עד כמה דקות). אם העסק לא מחובר, מחברים בהגדרות ← חיבורי המערכות." /></Card></Stagger>;
   const r = revs[0];
   const t = r.snap.today;
   const st = r.snap.staff;

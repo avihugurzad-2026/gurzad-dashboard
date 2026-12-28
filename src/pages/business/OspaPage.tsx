@@ -37,7 +37,7 @@ export function OspaPage() {
   else if (!setup) body = <Loading />;
   else if (!setup.connected) body = (
     <Stagger><Card className="lg-12"><Empty icon={Database} title="Buyz עוד לא מחובר"
-      text="מחברים פעם אחת בהגדרות ← העסקים שלי ← ״Buyz · נתוני תפעול״. המפתח נשמר מוצפן בשרת ולא מוצג שוב."
+      text="מחברים פעם אחת בהגדרות ← חיבורי המערכות ← ״Buyz · נתוני תפעול״. המפתח נשמר מוצפן בשרת ולא מוצג שוב."
       action={<Link className="btn btn-primary" to="/settings">להגדרות</Link>} /></Card></Stagger>
   );
   else if (!setup.branches) body = setup.owner ? <PickBranches onDone={load} /> : <Stagger><Card className="lg-12"><Empty icon={Store} title="הסניפים עוד לא אושרו" text="בעל המערכת צריך לאשר את שני הסניפים." /></Card></Stagger>;

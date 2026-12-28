@@ -1,73 +1,41 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleAlert, KeyRound, Plug, RefreshCw, TrendingUp, Unplug } from 'lucide-react';
-import type { Rec } from '../../data/types';
+import { useCollection } from '../../data/store';
 import { api } from '../../lib/api';
 import { DEMO } from '../../lib/config';
 import { money, monthName, number, shortDate } from '../../lib/format';
 import { BarChart } from '../../ui/charts';
 import { Badge, Card, CardHead, Empty, Kpi } from '../../ui/kit';
 import type { ConnectionView, ProviderInfo, RevenueSnapshot } from '../../../shared/integrations';
-import { setBizConnections } from '../../lib/bizRevenue';
+import { refreshBizRevenue, setBizConnections, useBizRevenueState } from '../../lib/bizRevenue';
 
 const TONE = 'var(--tone-business)';
-type Resp = { providers: ProviderInfo[]; connections: ConnectionView[] };
+type ActResp = { message?: string; business: string; connections: ConnectionView[] };
 
-/** API keys of one business's systems (stored encrypted on the server). Lives in Settings; the data shows on the business page. */
-export function IntegrationsPanel({ biz }: { biz: Rec }) {
-  const [data, setData] = useState<Resp | null>(null);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+/** Settings → "חיבורי המערכות": every key of an external system, in one place for the whole dashboard. */
+export function SystemConnections() {
+  const { providers, byBusiness } = useBizRevenueState();
+  const businesses = useCollection('businesses');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { if (!DEMO) refreshBizRevenue().then(() => setFailed(true)); }, []);
 
-  const load = useCallback(() => {
-    setErr('');
-    api<Resp>(`/api/integrations?business=${encodeURIComponent(biz.id)}`).then((r) => { setData(r); setBizConnections(biz.id, r.connections); }).catch((e) => setErr(e.message));
-  }, [biz.id]);
-  useEffect(() => { if (!DEMO) load(); }, [load]);
-
-  async function act(provider: string, action: 'sync' | 'disconnect') {
-    if (action === 'disconnect' && !confirm('לנתק את החיבור? המפתח יימחק מהשרת והנתונים האחרונים יישמרו.')) return;
-    setBusy(provider); setErr('');
-    try { const r = await api<{ connections: ConnectionView[] }>('/api/integrations', { body: { action, business: biz.id, provider } }); setData((d) => d && { ...d, connections: r.connections }); setBizConnections(biz.id, r.connections); }
-    catch (e: any) { setErr(e.message); load(); }
-    finally { setBusy(''); }
-  }
-
-  if (DEMO) return <Card className="soft lg-12"><CardHead title="חיבורי API" /><p className="meta">בהדגמה אין חיבור אמיתי. בגרסה המחוברת מדביקים כאן מפתח API של מערכת העסק.</p></Card>;
-  if (!data) return <Card className="soft lg-12"><CardHead title="חיבורי API" />{err ? <p className="neg"><CircleAlert size={14} /> {err}</p> : <p className="meta">טוען…</p>}</Card>;
-
+  if (DEMO) return <Card className="soft lg-12"><p className="meta">בהדגמה אין חיבור אמיתי. בגרסה המחוברת מדביקים כאן את המפתחות של Buyz ומורנינג.</p></Card>;
+  if (!providers.length) return <Card className="soft lg-12">{failed ? <p className="neg"><CircleAlert size={14} /> החיבורים לא נטענו. רענן את הדף.</p> : <p className="meta">טוען…</p>}</Card>;
+  const conn = (biz: string, p: string) => byBusiness[biz]?.find((c) => c.provider === p);
   return (
     <>
-      {data.providers.map((p) => {
-        const c = data.connections.find((x) => x.provider === p.id);
-        const live = c && c.status !== 'disconnected';
+      {[...providers].sort((a, b) => Number(!!b.shared) - Number(!!a.shared)).map((p) => {
+        const live = businesses.filter((b) => { const c = conn(b.id, p.id); return c && c.status !== 'disconnected'; });
         return (
-          <Card key={p.id} className="lg-6 md-12">
-            <CardHead title={<><Plug size={16} /> {p.name}</>} sub={p.kind}>
-              {live ? <Badge kind={c.status === 'connected' ? 'pos' : 'neg'}>{c.status === 'connected' ? 'מחובר' : 'שגיאה'}</Badge> : <Badge>לא מחובר</Badge>}
-            </CardHead>
-            {live ? (
-              <>
-                <p className="meta">
-                  מפתח שמסתיים ב־<bdi dir="ltr">…{c.keyHint}</bdi>
-                  {c.lastSyncAt ? <> · סונכרן {shortDate(c.lastSyncAt.slice(0, 10))} {new Date(c.lastSyncAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</> : ' · טרם סונכרן'}
-                </p>
-                {c.lastError && <p className="neg" style={{ marginTop: 6 }}><CircleAlert size={14} /> {c.lastError}</p>}
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                  <button className="btn btn-soft btn-sm" disabled={!!busy} onClick={() => act(p.id, 'sync')}><RefreshCw size={14} className={busy === p.id ? 'spin' : ''} />סנכרון עכשיו</button>
-                  <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => setOpen(open === p.id ? null : p.id)}><KeyRound size={14} />החלפת מפתח</button>
-                  <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => act(p.id, 'disconnect')}><Unplug size={14} />ניתוק</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="meta">{p.description}</p>
-                <p className="meta" style={{ marginTop: 6 }}>מה נמשך: {p.provides.join(' · ')}</p>
-                {open !== p.id && <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={() => setOpen(p.id)}><KeyRound size={14} />חיבור</button>}
-              </>
-            )}
-            {open === p.id && <ConnectForm biz={biz} p={p} onDone={(conns) => { setOpen(null); setData((d) => d && { ...d, connections: conns }); setBizConnections(biz.id, conns); act(p.id, 'sync'); }} onCancel={() => setOpen(null)} />}
-            {err && busy === '' && open === null && <p className="neg" style={{ marginTop: 8 }}><CircleAlert size={14} /> {err}</p>}
+          <Card key={p.id} className={p.shared ? 'lg-12' : 'lg-6 md-12'}>
+            <CardHead title={<><Plug size={16} /> {p.name}</>} sub={p.kind} />
+            <p className="meta">{p.description}</p>
+            <p className="meta" style={{ marginTop: 6 }}>מה נמשך: {p.provides.join(' · ')}</p>
+            <div className="list inset" style={{ marginTop: 12 }}>
+              {p.shared
+                ? <ConnRow p={p} name="כל העסקים" conns={live.map((b) => ({ name: b.name, c: conn(b.id, p.id)! }))} />
+                : businesses.map((b) => { const c = conn(b.id, p.id); return <ConnRow key={b.id} p={p} biz={b.id} name={b.name} conns={c && c.status !== 'disconnected' ? [{ name: b.name, c }] : []} />; })}
+            </div>
           </Card>
         );
       })}
@@ -75,15 +43,62 @@ export function IntegrationsPanel({ biz }: { biz: Rec }) {
   );
 }
 
-function ConnectForm({ biz, p, onDone, onCancel }: { biz: Rec; p: ProviderInfo; onDone: (c: ConnectionView[]) => void; onCancel: () => void }) {
+/** One key: its state and its actions. A shared key covers several businesses, each with its own last sync. */
+function ConnRow({ p, biz, name, conns }: { p: ProviderInfo; biz?: string; name: string; conns: { name: string; c: ConnectionView }[] }) {
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState('');
+  const live = conns.length > 0;
+  const bad = conns.some((x) => x.c.status === 'error');
+
+  async function act(action: 'sync' | 'disconnect') {
+    if (action === 'disconnect' && !confirm('לנתק את החיבור? המפתח יימחק מהשרת והנתונים האחרונים יישמרו.')) return;
+    setBusy(true); setErr('');
+    try { const r = await api<ActResp>('/api/integrations', { body: { action, business: biz, provider: p.id } }); setBizConnections(r.business, r.connections); }
+    catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); void refreshBizRevenue(); }
+  }
+
+  return (
+    <div className="li" style={{ display: 'block', paddingBlock: 14 }}>
+      <div className="spread" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <span className="li-title"><bdi>{name}</bdi></span>
+        {live ? <Badge kind={bad ? 'neg' : 'pos'}>{bad ? 'שגיאה' : 'מחובר'}</Badge> : <Badge>לא מחובר</Badge>}
+      </div>
+      {conns.map(({ name: n, c }) => (
+        <div key={n} style={{ marginTop: 6 }}>
+          <p className="meta">
+            {p.shared && <><bdi>{n}</bdi> · </>}
+            {c.lastSyncAt ? <>סונכרן {shortDate(c.lastSyncAt.slice(0, 10))} {new Date(c.lastSyncAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</> : 'מחכה לסנכרון הראשון (עד כמה דקות)'}
+          </p>
+          {c.lastError && <p className="neg" style={{ marginTop: 4 }}><CircleAlert size={14} /> {c.lastError}</p>}
+        </div>
+      ))}
+      {live && <p className="meta" style={{ marginTop: 6 }}>מפתח שמסתיים ב־<bdi dir="ltr">…{conns[0].c.keyHint}</bdi></p>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        {live ? (
+          <>
+            <button className="btn btn-soft btn-sm" disabled={busy} onClick={() => act('sync')}><RefreshCw size={14} className={busy ? 'spin' : ''} />סנכרון עכשיו</button>
+            <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setOpen(!open)}><KeyRound size={14} />החלפת מפתח</button>
+            <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act('disconnect')}><Unplug size={14} />ניתוק</button>
+          </>
+        ) : !open && <button className={`btn btn-sm ${p.shared ? 'btn-primary' : 'btn-soft'}`} disabled={busy} onClick={() => setOpen(true)}><KeyRound size={14} />חיבור</button>}
+      </div>
+      {err && <p className="neg" style={{ marginTop: 8 }}><CircleAlert size={14} /> {err}</p>}
+      {open && <ConnectForm biz={biz} p={p} onDone={(r) => { setOpen(false); setBizConnections(r.business, r.connections); void act('sync'); }} onCancel={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function ConnectForm({ biz, p, onDone, onCancel }: { biz?: string; p: ProviderInfo; onDone: (r: ActResp) => void; onCancel: () => void }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg('');
     try {
-      const r = await api<{ message: string; connections: ConnectionView[] }>('/api/integrations', { body: { action: 'connect', business: biz.id, provider: p.id, fields } });
-      setFields({}); onDone(r.connections);
+      const r = await api<ActResp>('/api/integrations', { body: { action: 'connect', business: biz, provider: p.id, fields } });
+      setFields({}); onDone(r);
     } catch (e: any) { setMsg(e.message); }
     finally { setBusy(false); }
   }

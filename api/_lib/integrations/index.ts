@@ -93,18 +93,44 @@ export async function connect(workspaceId: string, userId: string, businessId: s
   // A new password keeps the confirmed O-SPA branches (see ../ospa.ts).
   const { data: old } = await sb.from('gd_integration_connections').select('config').eq('workspace_id', workspaceId).eq('business_id', businessId).eq('provider', provider).maybeSingle();
   const ospa = (old?.config as any)?.ospa;
+  const sealed = { secret_enc: seal(secret), key_hint: secret.slice(-4), status: 'connected', last_error: null };
   const { error } = await sb.from('gd_integration_connections').upsert({
-    workspace_id: workspaceId, business_id: businessId, provider, config: ospa ? { ...config, ospa } : config, secret_enc: seal(secret),
-    key_hint: secret.slice(-4), status: 'connected', last_error: null, created_by: userId,
+    workspace_id: workspaceId, business_id: businessId, provider, config: ospa ? { ...config, ospa } : config, ...sealed, created_by: userId,
   }, { onConflict: 'workspace_id,business_id,provider' });
   if (error) throw error;
+  if (providerById(provider)?.shared) { // a replaced key also replaces the copies on the other branches
+    const { error: e } = await sb.from('gd_integration_connections').update({ ...sealed, last_sync_at: null }).eq('workspace_id', workspaceId).eq('provider', provider).neq('business_id', businessId);
+    if (e) throw e;
+  }
   return { message }; // the browser asks for the first sync in its own request (see STALE_OPS)
+}
+
+/**
+ * A shared provider (one connection for the whole system) is still stored on one business: the one it already sits on,
+ * else the O-SPA business, whose slug is where buyzops starts and finds the other branches from.
+ */
+export async function sharedBusiness(workspaceId: string, provider: string): Promise<string> {
+  const sb = sbAdmin();
+  const { data: conns, error } = await sb.from('gd_integration_connections').select('business_id, provider, config').eq('workspace_id', workspaceId);
+  if (error) throw error;
+  const own = (conns ?? []).find((c: any) => c.provider === provider && !c.config?.auto);
+  if (own) return own.business_id;
+  const { data, error: e2 } = await sb.from('gd_records').select('id, data').eq('workspace_id', workspaceId).eq('collection', 'businesses');
+  if (e2) throw e2;
+  const list = (data ?? []) as any[];
+  const biz = list.find((b) => b.data?.buyz_slug === 'ospa')
+    ?? list.find((b) => (conns ?? []).some((c: any) => c.business_id === b.id && c.provider === 'buyz'))
+    ?? list.find((b) => /o-?\s?spa/i.test(String(b.data?.name)));
+  if (!biz) throw new HttpError(409, 'לא נמצא עסק של O-SPA בדשבורד. מוסיפים אותו קודם בדף העסקים.');
+  return biz.id;
 }
 
 export async function disconnect(workspaceId: string, businessId: string, provider: string) {
   // Soft: wipe the secret and keep the row (and last snapshot) for history.
-  const { error } = await sbAdmin().from('gd_integration_connections').update({ secret_enc: '', key_hint: null, status: 'disconnected' })
-    .eq('workspace_id', workspaceId).eq('business_id', businessId).eq('provider', provider);
+  // The branches of a shared connection hold copies of the same key, so they are wiped with it.
+  const q = sbAdmin().from('gd_integration_connections').update({ secret_enc: '', key_hint: null, status: 'disconnected' })
+    .eq('workspace_id', workspaceId).eq('provider', provider);
+  const { error } = await (providerById(provider)?.shared ? q : q.eq('business_id', businessId));
   if (error) throw error;
 }
 
