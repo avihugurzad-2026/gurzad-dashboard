@@ -70,6 +70,47 @@ export function bizSummary(bizId: string, ext: Record<string, number> = {}, extE
   };
 }
 
+/**
+ * Royalties between businesses: `royalty_pct` percent of the month's whole turnover, from the month's first shekel,
+ * once that turnover passes `royalty_over`. Turnover, threshold and `amount` include VAT; `net` (before VAT) is what
+ * enters income and expenses, like everything else there.
+ * An expense of the paying business before its profit is split; income of the business in `royalty_to`,
+ * or the owner's own money when `royalty_to` is empty.
+ */
+export type Royalty = { from: Rec; to: Rec | null; pct: number; over: number; months: { month: string; turnover: number; amount: number; net: number }[] };
+export function royaltyOf(b: Rec, businesses: Rec[], ext: Record<string, number> = {}): Royalty | null {
+  const pct = Number(b.royalty_pct) || 0, over = Number(b.royalty_over) || 0;
+  if (pct <= 0) return null;
+  const to = b.royalty_to ? businesses.find((x) => x.id === b.royalty_to && x.id !== b.id) : null;
+  if (to === undefined) return null; // the receiving business was deleted
+  const months = bizSeries(b.id, 6, ext).map((m) => {
+    const vat = 1 + vatRate(m.month + '-01');
+    const turnover = Math.round(m.income * vat * 100) / 100;
+    const amount = turnover > over ? Math.round(turnover * pct) / 100 : 0;
+    return { month: m.month, turnover, amount, net: amount / vat };
+  });
+  return { from: b, to, pct, over, months };
+}
+
+type Money = { ext: Record<string, number>; extExp: Record<string, number> };
+/** Every business's summary with royalties moved from payer to receiver, and `mine`: the owner's profit per month. */
+export function bizSummaries(businesses: Rec[], moneyOf: (id: string) => Money) {
+  const base = new Map(businesses.map((b) => [b.id, moneyOf(b.id)]));
+  // Read from income before any royalty, so a royalty received never earns another one.
+  const royalties = businesses.map((b) => royaltyOf(b, businesses, base.get(b.id)!.ext)).filter((r): r is Royalty => !!r);
+  return businesses.map((b) => {
+    const ext = { ...base.get(b.id)!.ext }, extExp = { ...base.get(b.id)!.extExp };
+    const pays = royalties.find((r) => r.from.id === b.id) ?? null;
+    const gets = royalties.filter((r) => r.to?.id === b.id);
+    pays?.months.forEach((m) => { extExp[m.month] = (extExp[m.month] ?? 0) + m.net; });
+    gets.forEach((r) => r.months.forEach((m) => { ext[m.month] = (ext[m.month] ?? 0) + m.net; }));
+    const s = bizSummary(b.id, ext, extExp);
+    const share = (b.owner_pct ?? 100) / 100;
+    const mine = s.series.map((m, i) => m.profit * share + (pays && !pays.to ? pays.months[i].net : 0));
+    return { b, s, pays, gets, mine };
+  });
+}
+
 /* ---------- investments ---------- */
 export function propMetrics(p: Rec) {
   const pays = store.all('rent_payments').filter((x) => x.property_id === p.id);

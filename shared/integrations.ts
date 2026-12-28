@@ -84,7 +84,9 @@ export type OpsStaff = { name: string; sold: number; soldCount: number; treatmen
 export type OpsSnapshot = {
   months: string[];
   revenue: Record<string, number>;
-  expenses: { byMonth: { month: string; total: number }[]; lines: { label: string; calc: string; amount: number; rate: number }[]; percentCost?: Record<string, number> };
+  expenses: { byMonth: { month: string; total: number }[]; lines: { label: string; calc: string; amount: number; rate: number; cost?: number }[]; percentCost?: Record<string, number>;
+    /** Staff pay per month as Buyz computes it, already inside byMonth. null or missing = not received, so byMonth lacks it. */
+    payroll?: Record<string, number | null> };
   staff: { today: OpsStaff[]; thisMonth: OpsStaff[]; lastMonth: OpsStaff[] };
   bookings: { today: number; upcoming: number; done: number; cancelled: number; noShow: number };
   leads: { source: string; count: number }[];

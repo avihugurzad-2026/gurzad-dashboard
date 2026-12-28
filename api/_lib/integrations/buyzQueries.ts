@@ -15,6 +15,7 @@ export type QueryName =
   | 'sold' | 'treated' | 'cart' | 'hours' | 'participants' | 'leads' // [sid, from, to]
   | 'fixedExpenses'      // [sid]
   | 'percentExpenses'    // [sid, from, to], one calendar month per call
+  | 'payroll'            // [sid, from, to], one calendar month per call: one row per employee, `total` = final pay
   | 'bookings';          // [today, today, sid, from, to]
 export type Run = (name: QueryName, params?: unknown[]) => Promise<any[]>;
 
@@ -45,6 +46,25 @@ async function staffPeriod(run: Run, sid: number, from: string, toExcl: string) 
   return [...m.values()].sort((a, b) => (b.sold + b.products) - (a.sold + a.products) || b.treatmentsValue - a.treatmentsValue);
 }
 
+/** Total pay per month. null = Buyz did not give it (no `payroll` query yet, or it failed): shown as missing, never as 0. */
+async function payrollByMonth(run: Run, sid: number, months: string[], end: string, closed: string, prev?: Record<string, number | null>) {
+  const out: Record<string, number | null> = {};
+  const read = async (m: string, k: number) => {
+    if (m <= closed && prev?.[m] != null) { out[m] = prev[m]; return; }
+    try {
+      const rows = await run('payroll', [sid, `${m}-01`, months[k + 1] ? `${months[k + 1]}-01` : end]);
+      if (rows.some((r: any) => r.total == null || !Number.isFinite(Number(r.total)))) throw new Error('payroll row without total');
+      out[m] = Math.round(rows.reduce((a: number, r: any) => a + num(r.total), 0));
+    } catch { out[m] = prev?.[m] ?? null; }
+  };
+  // The current month first: while the query does not exist, one refused call is enough.
+  const cur = months.length - 1;
+  await read(months[cur], cur);
+  if (out[months[cur]] == null) months.forEach((m) => { out[m] ??= prev?.[m] ?? null; });
+  else await Promise.all(months.slice(0, cur).map(read));
+  return out;
+}
+
 const bySlug = (rows: any[], slug: string) => rows.find((r) => str(r.slug).toLowerCase() === slug.trim().toLowerCase());
 
 export async function buyzTest(run: Run, slug: string) {
@@ -69,7 +89,8 @@ export async function buyzSync(run: Run, slug: string, prev: OpsSnapshot | null 
   const kept = keep?.expenses.percentCost;
   const revRows = await run('revenueByMonth', [sid, w.sixFrom, w.nextMonth, sid, w.sixFrom, w.nextMonth]);
   const revenue: Record<string, number> = Object.fromEntries(revRows.map((r: any) => [str(r.m), num(r.total)]));
-  const [items, parts, today, thisMonth, lastMonth, bookings, leads, percent] = await Promise.all([
+  const [payroll, items, parts, today, thisMonth, lastMonth, bookings, leads, percent] = await Promise.all([
+    payrollByMonth(run, sid, months, w.nextMonth, last, keep?.expenses.payroll),
     run('fixedExpenses', [sid]),
     run('participants', [sid, w.sixFrom, w.nextMonth]),
     staffPeriod(run, sid, w.today, w.tomorrow),
@@ -88,17 +109,17 @@ export async function buyzSync(run: Run, slug: string, prev: OpsSnapshot | null 
   const fixed = items.filter((e: any) => (e.is_active == null || num(e.is_active) === 1) && ['fixed_monthly', 'per_participant'].includes(str(e.calc_type)))
     .map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: str(e.calc_type), amount: num(e.amount), rate: num(e.rate) }));
   const percentCost = Object.fromEntries(months.map((m, k) => [m, percent[k] ? percent[k]!.reduce((a: number, e: any) => a + num(e.cost), 0) : kept![m]]));
+  const lineCost = (l: (typeof fixed)[number], month: string) => l.calc === 'per_participant' ? (l.rate || l.amount) * (participants[month] ?? 0) : l.amount;
   const byMonth = months.map((month) => {
-    let total = percentCost[month];
-    for (const l of fixed) total += l.calc === 'per_participant' ? (l.rate || l.amount) * (participants[month] ?? 0) : l.amount;
+    const total = percentCost[month] + (payroll[month] ?? 0) + fixed.reduce((a, l) => a + lineCost(l, month), 0);
     return { month, total: Math.round(total) };
   });
-  // `amount` of a percent line = its cost so far this month
-  const lines = [...fixed, ...(percent[percent.length - 1] ?? []).map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: 'percent', amount: num(e.cost), rate: num(e.rate) }))];
+  // `cost` = this month; for a percent line `amount` is the same
+  const lines = [...fixed.map((l) => ({ ...l, cost: lineCost(l, months[months.length - 1]) })), ...(percent[percent.length - 1] ?? []).map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: 'percent', amount: num(e.cost), rate: num(e.rate), cost: num(e.cost) }))];
   const st = Object.fromEntries(bookings.map((r: any) => [str(r.status), { n: num(r.n), today: num(r.today), upcoming: num(r.upcoming) }]));
   return {
     ops: {
-      months, revenue, expenses: { byMonth, lines, percentCost },
+      months, revenue, expenses: { byMonth, lines, percentCost, payroll },
       staff: { today, thisMonth, lastMonth },
       bookings: {
         today: (st.confirmed?.today ?? 0) + (st.completed?.today ?? 0),

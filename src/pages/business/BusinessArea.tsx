@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowUpDown, Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Megaphone, Pencil, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
+import { ArrowUpDown, Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Megaphone, Pencil, Percent, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
 import { isAdigitalBusiness } from './MetaCampaignsPage';
 import { RevenueView } from './IntegrationsPanel';
 import { TeamView } from './TeamView';
 import { BizOrderSheet } from './BizOrder';
-import { externalExpense, incomeFor, useBizOps, useBizRevenue } from '../../lib/bizRevenue';
+import { moneyOf, useBizOps, useBizRevenue, useBizRevenueState } from '../../lib/bizRevenue';
 import type { Rec } from '../../data/types';
+import type { OpsSnapshot } from '../../../shared/integrations';
 import { canSee, getAccess, useCollection, useDerived, store } from '../../data/store';
-import { bizSummary, gross, invoiceState, needsAllocation, vatRate } from '../../data/derive';
+import { bizSummaries, gross, invoiceState, needsAllocation, vatRate, type Royalty } from '../../data/derive';
 import { daysUntil, money, percent, shortDate } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
 import { AddButton, useCrud } from '../../ui/crud';
@@ -105,9 +106,10 @@ function BizOverview({ biz }: { biz: Rec }) {
   useEffect(() => setMine(partial), [biz.id, partial]);
   const revs = useBizRevenue(biz.id);
   const ops = useBizOps(biz.id);
-  const ext = useMemo(() => incomeFor(revs, ops, vatRate), [revs, ops]);
-  const extExp = useMemo(() => externalExpense(ops), [ops]);
-  const s = useDerived(() => bizSummary(biz.id, ext, extExp), [biz.id, prefs.hide, ext, extExp]);
+  const rev = useBizRevenueState();
+  const businesses = useCollection('businesses');
+  const { s, pays, gets, mine: myProfit } = useDerived(() => bizSummaries(businesses, (id) => moneyOf(rev, id, vatRate)).find((x) => x.b.id === biz.id)!, [businesses, biz.id, prefs.hide, rev]);
+  const direct = mine && pays && !pays.to ? pays.months.slice(-1)[0]!.net : 0; // royalty paid straight to me, on top of my share
   const k = mine ? (biz.owner_pct ?? 100) / 100 : 1;
   const src = revs.map((r) => r.name).join(' + ') || (ops ? 'Buyz' : '');
   const synced = revs.map((r) => r.lastSyncAt).filter(Boolean).sort().pop();
@@ -145,9 +147,12 @@ function BizOverview({ biz }: { biz: Rec }) {
         </div>
       )}
       <Card className="lg-3 md-6 sm-6"><Kpi label="הכנסות החודש" icon={TrendingUp} tone={TONE} value={hasData ? money(s.cur.income * k) : 'אין נתונים עדיין'} delta={d(s.cur.income, s.prev.income)} foot={src ? `לפני מע״מ · כולל ${src}` : 'לפני מע״מ'} /></Card>
-      <Card className="lg-3 md-6 sm-6"><Kpi label="הוצאות החודש" icon={Receipt} tone={TONE} value={hasData ? money(s.cur.expense * k) : 'אין נתונים עדיין'} delta={d(s.cur.expense, s.prev.expense)} invert foot={ops ? 'כולל הוצאות מ־Buyz' : 'לפני מע״מ'} /></Card>
-      <Card className="lg-3 md-6 sm-6"><Kpi label="רווח החודש" icon={Wallet} tone={TONE} value={hasData ? <span className={s.cur.profit < 0 ? 'neg' : ''}>{money(s.cur.profit * k)}</span> : 'אין נתונים עדיין'} delta={d(s.cur.profit, s.prev.profit)} foot={s.cur.income ? `שולי רווח ${percent(s.cur.profit / s.cur.income)}` : undefined} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label="הוצאות החודש" icon={Receipt} tone={TONE} value={hasData ? money(s.cur.expense * k) : 'אין נתונים עדיין'} delta={d(s.cur.expense, s.prev.expense)} invert foot={ops ? (payrollOf(ops) == null ? <span className="neg">בלי שכר עובדים, עוד לא התקבל מ־Buyz</span> : 'כולל הוצאות ושכר מ־Buyz') : 'לפני מע״מ'} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label="רווח החודש" icon={Wallet} tone={TONE} value={hasData ? <span className={s.cur.profit < 0 ? 'neg' : ''}>{money(mine ? myProfit.slice(-1)[0]! : s.cur.profit)}</span> : 'אין נתונים עדיין'} delta={d(s.cur.profit, s.prev.profit)} foot={direct ? `כולל ${money(direct)} תמלוגים` : s.cur.income ? `שולי רווח ${percent(s.cur.profit / s.cur.income)}` : undefined} /></Card>
       <Card className="lg-3 md-6 sm-6" to={`/business/${biz.id}/invoices`}><Kpi label="לקוחות חייבים" icon={Banknote} tone={TONE} value={money(s.receivable)} foot={s.overdue.length ? <span className="neg">{money(s.overdueTotal)} באיחור</span> : 'כולל מע״מ · אין איחורים'} /></Card>
+
+      {pays && <RoyaltyCard r={pays} />}
+      {gets.map((r) => <RoyaltyCard key={r.from.id} r={r} received />)}
 
       <Card className="lg-8 md-12">
         <CardHead title="הכנסות מול הוצאות" sub="6 חודשים · לפני מע״מ" />
@@ -209,6 +214,25 @@ function BizOverview({ biz }: { biz: Rec }) {
         {x.top[0]?.share > 0.4 && <p className="meta" style={{ padding: '0 20px 16px' }}>לקוח אחד אחראי ליותר מ־40% מההכנסות. כדאי לשים לב לתלות.</p>}
       </Card>
     </Stagger>
+  );
+}
+
+/** This month's turnover against the royalty threshold, on the paying and on the receiving business. */
+function RoyaltyCard({ r, received }: { r: Royalty; received?: boolean }) {
+  const m = r.months.slice(-1)[0]!, last = r.months.slice(-2)[0]!;
+  const who = received ? `תמלוגים מ־${r.from.name}` : r.to ? `תמלוגים ל־${r.to.name}` : 'תמלוגים אליי';
+  return (
+    <Card className="lg-12">
+      <CardHead title={<><Percent size={16} /> {who}</>} sub={`${r.pct}% מכל המחזור בחודש שעובר ${money(r.over)}, כולל מע״מ`} />
+      <div className="spread" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+        <span className="label">מחזור החודש {money(m.turnover)} מתוך {money(r.over)}</span>
+        <b className="num" style={{ fontWeight: 500 }}>{m.amount ? money(m.amount) : 'עוד לא עבר את הסף'}</b>
+      </div>
+      <Meter value={Math.min(m.turnover, r.over || m.turnover)} max={r.over || m.turnover || 1} tone={TONE} />
+      <p className="meta" style={{ marginTop: 10 }}>
+        {received ? 'נוסף להכנסות של העסק הזה.' : 'יורד מהרווח של העסק הזה לפני החלוקה.'} חודש קודם: {last.amount ? money(last.amount) : 'אין תמלוגים'}.
+      </p>
+    </Card>
   );
 }
 
@@ -302,12 +326,47 @@ function Clients({ biz }: { biz: Rec }) {
   );
 }
 
+/** This month's staff pay, or null when Buyz has not given it. */
+const payrollOf = (ops: OpsSnapshot) => ops.expenses.payroll?.[ops.months[ops.months.length - 1]] ?? null;
+const CALC: Record<string, string> = { fixed_monthly: 'קבועה', per_participant: 'לפי משתתף', percent: 'אחוז מההכנסות' };
+
+/** Every expense Buyz reports for this month, so the total in the overview can be checked line by line. */
+function BuyzExpenses({ ops }: { ops: OpsSnapshot }) {
+  const month = ops.months[ops.months.length - 1];
+  const pay = payrollOf(ops);
+  const lines = ops.expenses.lines.filter((l) => l.cost == null || l.cost > 0).sort((a, b) => (b.cost ?? b.amount) - (a.cost ?? a.amount));
+  return (
+    <Card className="flush lg-12">
+      <div className="card-head" style={{ padding: '20px 20px 8px', marginBottom: 0 }}>
+        <div><h2>הוצאות החודש מ־Buyz</h2><div className="sub">מתעדכן לבד · כפי שהוגדר ב־Buyz</div></div>
+        <b className="num" style={{ fontWeight: 500 }}>{money(ops.expenses.byMonth.find((m) => m.month === month)?.total ?? 0)}</b>
+      </div>
+      <div className="list">
+        <div className="li">
+          <span className="li-icon"><Users size={18} /></span>
+          <span className="li-main"><span className="li-title" style={{ display: 'block' }}>שכר עובדים</span><span className="li-meta">{pay == null ? 'עוד לא התקבל מ־Buyz, ולא כלול בסכום' : 'מתחילת החודש'}</span></span>
+          <span className="li-amount">{pay == null ? 'חסר' : money(pay)}</span>
+        </div>
+        {lines.map((l, i) => (
+          <div key={l.label + i} className="li">
+            <span className="li-icon"><Receipt size={18} /></span>
+            <span className="li-main"><span className="li-title" style={{ display: 'block' }}>{l.label}</span><span className="li-meta">{CALC[l.calc] ?? l.calc}</span></span>
+            <span className="li-amount">{l.cost == null && l.calc === 'per_participant' ? `${money(l.rate || l.amount)} למשתתף` : money(l.cost ?? l.amount)}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function Expenses({ biz }: { biz: Rec }) {
+  const ops = useBizOps(biz.id);
   const rows = useCollection('biz_expenses', (r) => r.business_id === biz.id, [biz.id]);
   const crud = useCrud('biz_expenses', { business_id: biz.id });
   const sorted = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return (
     <Stagger>
+      {ops && <BuyzExpenses ops={ops} />}
       <Card className="flush lg-12">
         <div className="card-head" style={{ padding: '20px 20px 8px', marginBottom: 0 }}><div><h2>הוצאות וספקים</h2><div className="sub">{rows.length} רשומות · סכומים לפני מע״מ</div></div><AddButton small label="הוצאה" onClick={() => crud.openNew()} /></div>
         <RecordList collection="biz_expenses" rows={sorted.slice(0, 60)} scope={{ business_id: biz.id }} icon={Receipt} emptyTitle="אין הוצאות עדיין"
