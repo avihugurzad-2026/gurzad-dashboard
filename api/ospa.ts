@@ -12,7 +12,7 @@ import { isDate, MAX_DAYS, PERIODS, periodRange, type Branch, type Overview, typ
 // POST { action: 'verified' }                        → the owner compared the figures and they match
 //
 // Only confirmed branch ids ever reach a query. Results (aggregates, no customer details) are cached in
-// gd_integration_snapshots: 5 minutes while the period includes today, 3 hours for closed periods.
+// gd_integration_snapshots: 15 minutes while the period includes today, 12 hours for closed periods.
 
 type Conn = NonNullable<Awaited<ReturnType<typeof buyzConnection>>>;
 type Saved = { branches: Branch[]; verified?: string | null };
@@ -114,7 +114,7 @@ export default handler(async (req, res) => {
     if ((Date.parse(to) - Date.parse(from)) / 864e5 >= MAX_DAYS) throw new HttpError(400, `אפשר לבחור עד ${MAX_DAYS} ימים`);
   }
   const range = periodRange(period, today, from, to);
-  const ttl = range.to >= today ? 5 * 60e3 : 3 * 3600e3;
+  const ttl = range.to >= today ? 15 * 60e3 : 12 * 3600e3;
   const key = `ospa:overview:${branches.map((x) => x.id).join('+')}:${period}:${range.from}:${range.to}`;
   res.json(await cached(c, key, ttl, () => withDb(c, (run) => overview(run, branches, range))));
 });

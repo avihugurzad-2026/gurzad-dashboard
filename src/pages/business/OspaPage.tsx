@@ -155,6 +155,11 @@ function Dashboard({ branches, owner, verified, onChange }: { branches: Branch[]
       .finally(() => { if (id === seq.current) setBusy(false); });
   }, [branch, period, from, to]);
   useEffect(load, [load]);
+  // Open screen: refresh every 15 minutes, the same pace at which the server may ask Buyz.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 15 * 60e3);
+    return () => clearInterval(t);
+  }, [load]);
 
   return (
     <>

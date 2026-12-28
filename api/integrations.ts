@@ -21,10 +21,10 @@ export default handler(async (req, res) => {
     const business = providerById(provider)?.shared ? await sharedBusiness(m.workspaceId, provider) : String(b.business || '');
     if (!business || !provider) throw new HttpError(400, 'חסר עסק או ספק');
     if (b.action === 'sync') { if (m.role === 'viewer') throw new HttpError(403, 'אין הרשאה'); await sync(m.workspaceId, business, provider); }
-    else if (b.action === 'connect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מחבר מערכות'); await requireElevated(req); const r = await connect(m.workspaceId, m.user.id, business, provider, b.fields ?? {}); res.json({ ...r, business, connections: await list(m.workspaceId, business, false) }); return; }
+    else if (b.action === 'connect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מחבר מערכות'); await requireElevated(req); const r = await connect(m.workspaceId, m.user.id, business, provider, b.fields ?? {}); res.json({ ...r, business, connections: await list(m.workspaceId, business) }); return; }
     else if (b.action === 'disconnect') { if (m.role !== 'owner') throw new HttpError(403, 'רק בעל המערכת מנתק מערכות'); await requireElevated(req); await disconnect(m.workspaceId, business, provider); }
     else throw new HttpError(400, 'פעולה לא מוכרת');
-    res.json({ business, connections: await list(m.workspaceId, business, false) });
+    res.json({ business, connections: await list(m.workspaceId, business) });
     return;
   }
 

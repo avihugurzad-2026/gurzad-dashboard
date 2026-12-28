@@ -1,4 +1,5 @@
 import { HttpError } from '../server.js';
+import type { OpsSnapshot } from '../../../shared/integrations.js';
 
 // Named, read-only queries of dashboard_ops.php on the Buyz server. The SQL lives only there (Buyz's developer
 // maintains it), so a new figure needs a new query name added to that file. Params are positional; `to` is exclusive.
@@ -8,6 +9,7 @@ import { HttpError } from '../server.js';
 export type QueryName =
   | 'suppliers'          // [] every business: id, name, slug, city, network_id, is_active. Never send this list to the browser
   | 'branchCandidates'   // []
+  | 'changes'            // [sid]: one row per branch in its network (id + state columns); any difference = something moved
   | 'branchInfo'         // [sid]
   | 'revenueByMonth' | 'revenueRows' // [sid, from, to, sid, from, to]
   | 'sold' | 'treated' | 'cart' | 'hours' | 'participants' | 'leads' // [sid, from, to]
@@ -52,7 +54,7 @@ export async function buyzTest(run: Run, slug: string) {
 }
 
 /** Everything the dashboard shows for one Buyz business: ops snapshot + discovery of sibling branches. */
-export async function buyzSync(run: Run, slug: string) {
+export async function buyzSync(run: Run, slug: string, prev: OpsSnapshot | null = null) {
   const suppliers = await run('suppliers');
   const sup = bySlug(suppliers, slug);
   if (!sup) throw new HttpError(424, 'העסק לא נמצא ב־Buyz');
@@ -61,6 +63,10 @@ export async function buyzSync(run: Run, slug: string) {
   const network = net > 0 ? suppliers.filter((r: any) => num(r.network_id) === net && num(r.is_active) === 1) : [];
   const w = windows();
   const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(w.sixFrom + 'T12:00:00'); d.setMonth(d.getMonth() + k); return ym(d); });
+  // Closed months are read once a day: a later pull the same day reuses them (a refund there shows the next day).
+  const last = months[months.length - 2];
+  const keep = prev?.months.join() === months.join() ? prev : null;
+  const kept = keep?.expenses.percentCost;
   const revRows = await run('revenueByMonth', [sid, w.sixFrom, w.nextMonth, sid, w.sixFrom, w.nextMonth]);
   const revenue: Record<string, number> = Object.fromEntries(revRows.map((r: any) => [str(r.m), num(r.total)]));
   const [items, parts, today, thisMonth, lastMonth, bookings, leads, percent] = await Promise.all([
@@ -68,27 +74,31 @@ export async function buyzSync(run: Run, slug: string) {
     run('participants', [sid, w.sixFrom, w.nextMonth]),
     staffPeriod(run, sid, w.today, w.tomorrow),
     staffPeriod(run, sid, w.monthFrom, w.nextMonth),
-    staffPeriod(run, sid, w.lastFrom, w.monthFrom),
+    keep ? keep.staff.lastMonth : staffPeriod(run, sid, w.lastFrom, w.monthFrom),
     run('bookings', [w.today, w.today, sid, w.monthFrom, w.nextMonth]),
     run('leads', [sid, w.monthFrom, w.nextMonth]),
-    Promise.all(months.map((m, k) => run('percentExpenses', [sid, `${m}-01`, months[k + 1] ? `${months[k + 1]}-01` : w.nextMonth]))),
+    Promise.all(months.map(async (m, k) => {
+      if (kept?.[m] != null && m <= last) return null;
+      const rows = await run('percentExpenses', [sid, `${m}-01`, months[k + 1] ? `${months[k + 1]}-01` : w.nextMonth]);
+      return rows.filter((e: any) => num(e.is_active) === 1);
+    })),
   ]);
   const participants: Record<string, number> = Object.fromEntries(parts.map((r: any) => [str(r.m), num(r.p)]));
   // Percent expenses arrive already calculated by Buyz (`cost`); fixedExpenses lists them too, so they are skipped there.
   const fixed = items.filter((e: any) => (e.is_active == null || num(e.is_active) === 1) && ['fixed_monthly', 'per_participant'].includes(str(e.calc_type)))
     .map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: str(e.calc_type), amount: num(e.amount), rate: num(e.rate) }));
-  const active = percent.map((rows) => rows.filter((e: any) => num(e.is_active) === 1));
-  const byMonth = months.map((month, k) => {
-    let total = active[k].reduce((a: number, e: any) => a + num(e.cost), 0);
+  const percentCost = Object.fromEntries(months.map((m, k) => [m, percent[k] ? percent[k]!.reduce((a: number, e: any) => a + num(e.cost), 0) : kept![m]]));
+  const byMonth = months.map((month) => {
+    let total = percentCost[month];
     for (const l of fixed) total += l.calc === 'per_participant' ? (l.rate || l.amount) * (participants[month] ?? 0) : l.amount;
     return { month, total: Math.round(total) };
   });
   // `amount` of a percent line = its cost so far this month
-  const lines = [...fixed, ...active[active.length - 1].map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: 'percent', amount: num(e.cost), rate: num(e.rate) }))];
+  const lines = [...fixed, ...(percent[percent.length - 1] ?? []).map((e: any) => ({ label: str(e.label) || 'הוצאה', calc: 'percent', amount: num(e.cost), rate: num(e.rate) }))];
   const st = Object.fromEntries(bookings.map((r: any) => [str(r.status), { n: num(r.n), today: num(r.today), upcoming: num(r.upcoming) }]));
   return {
     ops: {
-      months, revenue, expenses: { byMonth, lines },
+      months, revenue, expenses: { byMonth, lines, percentCost },
       staff: { today, thisMonth, lastMonth },
       bookings: {
         today: (st.confirmed?.today ?? 0) + (st.completed?.today ?? 0),

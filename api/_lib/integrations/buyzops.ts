@@ -31,5 +31,5 @@ const runner = (config: Record<string, string>, key: string): Run => async (name
 export const buyzops: Adapter = {
   session: async (config, secret) => ({ run: runner(config, secret), close: async () => undefined }),
   test: (config, secret) => buyzTest(runner(config, secret), config.slug || 'ospa'),
-  sync: (config, secret) => buyzSync(runner(config, secret), config.slug || 'ospa'),
+  sync: (config, secret, prev) => buyzSync(runner(config, secret), config.slug || 'ospa', prev),
 };
