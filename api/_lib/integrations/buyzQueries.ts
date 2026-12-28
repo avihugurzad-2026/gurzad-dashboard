@@ -33,13 +33,13 @@ function windows() {
 async function staffPeriod(run: Run, sid: number, from: string, toExcl: string) {
   const p = [sid, from, toExcl];
   const [sold, treated, cart, hours] = await Promise.all([run('sold', p), run('treated', p), run('cart', p), run('hours', p)]);
-  // Merge by person: portal username when known, else name. No seller: online bookings, unassigned product sales.
+  // Merge by name: the sales, treatment and cart queries know the same person by different usernames. No seller: online bookings, unassigned product sales.
   const m = new Map<string, any>();
-  const row = (key: string, name: string) => { if (!m.has(key)) m.set(key, { name, sold: 0, soldCount: 0, treatments: 0, treatmentsValue: 0, products: 0, productsCount: 0, hours: 0 }); return m.get(key); };
-  for (const r of treated) { const x = row(str(r.u) || 'n:' + str(r.name), str(r.name)); x.treatments = num(r.n); x.treatmentsValue = num(r.total); }
-  for (const r of cart) { const name = str(r.name) || 'ללא שיוך'; const x = row(str(r.u) || 'n:' + name, name); x.products = num(r.total); x.productsCount = num(r.n); }
-  for (const r of hours) { const x = row(str(r.u) || 'n:' + str(r.name), str(r.name)); x.hours = Math.round(num(r.h) * 10) / 10; }
-  for (const r of sold) { const key = str(r.u) || 'online'; const x = row(key, key === 'online' ? 'אונליין' : str(r.name) || key); x.sold = num(r.total); x.soldCount = num(r.n); }
+  const row = (raw: string) => { const name = raw.replace(/\s+/g, ' ').trim(); if (!m.has(name)) m.set(name, { name, sold: 0, soldCount: 0, treatments: 0, treatmentsValue: 0, products: 0, productsCount: 0, hours: 0 }); return m.get(name); };
+  for (const r of treated) { const x = row(str(r.name)); x.treatments += num(r.n); x.treatmentsValue += num(r.total); }
+  for (const r of cart) { const name = str(r.name) || 'ללא שיוך'; const x = row(name); x.products += num(r.total); x.productsCount += num(r.n); }
+  for (const r of hours) { const x = row(str(r.name)); x.hours = Math.round((x.hours + num(r.h)) * 10) / 10; }
+  for (const r of sold) { const x = row(str(r.name) || str(r.u) || 'אונליין'); x.sold += num(r.total); x.soldCount += num(r.n); }
   return [...m.values()].sort((a, b) => (b.sold + b.products) - (a.sold + a.products) || b.treatmentsValue - a.treatmentsValue);
 }
 
