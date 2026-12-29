@@ -204,7 +204,12 @@ const isoAgo = (back: number) => new Date(Date.now() - back * 864e5).toISOString
 /* Last loaded data, shown instantly while fresh data loads (or when loading fails). Browser copy first, then the server's. */
 const LS = (url: string) => `gd-metacache:${url}`;
 function readLocal<T>(url: string): { data: T; at: string } | null {
-  try { const raw = localStorage.getItem(LS(url)); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  try {
+    const raw = localStorage.getItem(LS(url));
+    const c = raw ? JSON.parse(raw) : null;
+    const accs = c?.data?.accounts;
+    return Array.isArray(accs) && accs.length && accs.every((a: any) => a.error) ? null : c; // zeros from a failed load
+  } catch { return null; }
 }
 function writeLocal(url: string, data: unknown) {
   try { localStorage.setItem(LS(url), JSON.stringify({ data, at: new Date().toISOString() })); } catch { /* quota or private mode */ }
@@ -510,10 +515,10 @@ export function MetaCampaignsPage() {
       {d && !d.configured && (
         <Stagger>
           <Card className="lg-12">
-            <CardHead title="הגדרת חיבור Meta Ads לפורטל האונליין" sub="צעד חד־פעמי ב־Vercel כדי שהעמוד והסוכן יעבדו באונליין 24/7" />
+            <CardHead title="הגדרת חיבור Meta Ads לפורטל האונליין" sub="צעד חד־פעמי ב־Cloudflare כדי שהעמוד והסוכן יעבדו באונליין 24/7" />
             <ol className="steps">
-              <li>הוסף במשתני הסביבה של הפרויקט ב־Vercel את המשתנה <bdi className="ltr">META_ADS_ACCESS_TOKEN</bdi> (טוקן המערכת או ה־60 יום שהפקנו תחת <bdi className="ltr">a-digital agent</bdi>).</li>
-              <li>ודא שמוגדר גם <bdi className="ltr">GEMINI_API_KEY</bdi> ב־Vercel כדי שהסוכן היומי יפיק ניתוח והמלצות חכמות בכל בוקר דרך ה־Cron הקיים.</li>
+              <li>הוסף במשתנים הסודיים של הדשבורד ב־Cloudflare את המשתנה <bdi className="ltr">META_ADS_ACCESS_TOKEN</bdi> (טוקן המערכת או ה־60 יום שהפקנו תחת <bdi className="ltr">a-digital agent</bdi>).</li>
+              <li>ודא שמוגדר גם <bdi className="ltr">GEMINI_API_KEY</bdi> ב־Cloudflare כדי שהסוכן היומי יפיק ניתוח והמלצות חכמות בכל בוקר דרך ה־Cron הקיים.</li>
               <li>בצע Deploy קצר (או רענון) — כל 23 חשבונות הלקוחות של אדיג׳יטל ייטענו אוטומטית עם פירוט יומי מלא.</li>
             </ol>
           </Card>

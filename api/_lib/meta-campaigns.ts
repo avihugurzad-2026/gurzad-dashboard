@@ -47,26 +47,63 @@ export const metaCampaignsReady = () => Boolean(metaAdsToken());
 const V = () => env('META_GRAPH_VERSION') || 'v22.0';
 const G = 'https://graph.facebook.com';
 
+/** Meta cancelled our access (password change, expiry, removed permission): every call fails until a new token is set. */
+export const META_DISCONNECTED = 'החיבור למטא התנתק וצריך לחדש אותו. עד אז אין נתוני קמפיינים.';
+export const isMetaDisconnected = (e: unknown) => (e as any)?.code === 190;
+
+function graphError(status: number, error: any) {
+  const e = new HttpError(status === 400 || status === 403 ? 424 : 502, error?.code === 190 ? META_DISCONNECTED : error?.message || 'שגיאת Meta API');
+  (e as any).code = error?.code;
+  return e;
+}
+
+// Reads asked for at the same moment travel together in one Graph batch (up to 50 per HTTP call). Cloudflare's free plan
+// allows 50 outgoing requests per run, and one overview alone reads 22 accounts plus their ads.
+type Queued = { url: string; resolve: (j: any) => void; reject: (e: unknown) => void };
+let queued: Queued[] = [];
+function graphGet(path: string, params: Record<string, string>): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if (!queued.length) setTimeout(() => { const all = queued; queued = []; for (let i = 0; i < all.length; i += 50) void flush(all.slice(i, i + 50)); }, 0);
+    queued.push({ url: `${path.replace(/^\//, '')}?${new URLSearchParams(params)}`, resolve, reject });
+  });
+}
+async function flush(items: Queued[]) {
+  try {
+    const token = metaAdsToken();
+    const secret = env('META_ADS_ACCESS_TOKEN') ? env('META_ADS_APP_SECRET') : env('META_APP_SECRET');
+    const proof = secret ? createHmac('sha256', secret).update(token).digest('hex') : '';
+    const body = new URLSearchParams({ access_token: token, include_headers: 'false' });
+    if (proof) body.set('appsecret_proof', proof);
+    body.set('batch', JSON.stringify(items.map((x) => ({ method: 'GET', relative_url: `${V()}/${x.url}${proof ? `&appsecret_proof=${proof}` : ''}` }))));
+    const r = await fetch(`${G}/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString(), signal: AbortSignal.timeout(45000) });
+    const out: any = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(out)) throw graphError(r.status, out?.error);
+    items.forEach((x, i) => {
+      const one = out[i]; // null = Meta ran out of time before reaching this one
+      let j: any = null;
+      try { j = JSON.parse(one?.body ?? ''); } catch { /* handled below */ }
+      if (!one || !j || one.code >= 400 || j.error) x.reject(graphError(one?.code ?? 504, j?.error ?? { message: 'מטא לא ענתה בזמן' }));
+      else x.resolve(j);
+    });
+  } catch (e) { items.forEach((x) => x.reject(e)); }
+}
+
 async function graphReq(path: string, params: Record<string, string> = {}, method: 'GET' | 'POST' = 'GET'): Promise<any> {
   const token = metaAdsToken();
   if (!token) throw new HttpError(503, 'חסר טוקן גישה למטא (META_ADS_ACCESS_TOKEN)');
+  if (method === 'GET') return graphGet(path, params);
   const q = new URLSearchParams({ ...params, access_token: token });
   const secret = env('META_ADS_ACCESS_TOKEN') ? env('META_ADS_APP_SECRET') : env('META_APP_SECRET');
   if (secret) q.set('appsecret_proof', createHmac('sha256', secret).update(token).digest('hex'));
 
-  const url = method === 'GET' ? `${G}/${V()}/${path.replace(/^\//, '')}?${q}` : `${G}/${V()}/${path.replace(/^\//, '')}`;
-  const r = await fetch(url, {
+  const r = await fetch(`${G}/${V()}/${path.replace(/^\//, '')}`, {
     method,
-    headers: method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : undefined,
-    body: method === 'POST' ? q.toString() : undefined,
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: q.toString(),
     signal: AbortSignal.timeout(20000),
   });
   const j: any = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) {
-    const e = new HttpError(r.status === 400 || r.status === 403 ? 424 : 502, j.error?.message || 'שגיאת Meta API');
-    (e as any).code = j.error?.code;
-    throw e;
-  }
+  if (!r.ok || j.error) throw graphError(r.status, j.error);
   return j;
 }
 
@@ -409,12 +446,9 @@ export async function campaignsOverview(
   const time_range = JSON.stringify({ since: range.since, until: range.until });
   const fields = 'account_id,account_name,spend,impressions,reach,clicks,ctr,cpm,frequency,actions';
 
-  // Fetch account-level insights in parallel chunks of 8
-  const rawResults: AccountOverviewItem[] = [];
-  for (let i = 0; i < list.length; i += 8) {
-    const chunk = list.slice(i, i + 8);
-    const chunkOut = await Promise.all(
-      chunk.map(async (def): Promise<AccountOverviewItem> => {
+  let failure: unknown = null;
+  const rawResults: AccountOverviewItem[] = await Promise.all(
+      list.map(async (def): Promise<AccountOverviewItem> => {
         const act = def.accountId.startsWith('act_') ? def.accountId : `act_${def.accountId}`;
         try {
           const j = await graphReq(`${act}/insights`, { fields, time_range, level: 'account' });
@@ -445,6 +479,7 @@ export async function campaignsOverview(
             bleeding: [],
           };
         } catch (e: any) {
+          if (!failure || isMetaDisconnected(e)) failure = e;
           return {
             accountId: def.accountId,
             name: def.name,
@@ -474,9 +509,13 @@ export async function campaignsOverview(
           };
         }
       }),
-    );
-    rawResults.push(...chunkOut);
+  );
+  // Nothing was read: an error, never a report of zeros. (It used to be saved over the last good numbers.)
+  if (rawResults.length && rawResults.every((a) => a.error)) {
+    if (isMetaDisconnected(failure)) await saveMetaStatus(workspaceId, false);
+    throw failure;
   }
+  await saveMetaStatus(workspaceId, true);
 
   // Enrich top 10 spending accounts with ad-level winners & bleeding ads
   const activeSorted = rawResults.filter((a) => a.spend > 0).sort((a, b) => b.spend - a.spend);
@@ -1379,36 +1418,57 @@ export async function saveMetaSnapshot(workspaceId: string, key: string, data: u
 
 export async function loadMetaSnapshot(workspaceId: string, key: string): Promise<{ fetchedAt: string; payload: any } | null> {
   const { data } = await sbAdmin().from('gd_records').select('data').eq('id', snapId(workspaceId, key)).maybeSingle();
-  return data?.data ? (data.data as any) : null;
+  const snap = data?.data as any;
+  const accs = snap?.payload?.accounts;
+  if (Array.isArray(accs) && accs.length && accs.every((a: any) => a.error)) return null; // zeros saved from a failed load
+  return snap ?? null;
 }
 
-/** Daily cron: load every range of the overview and each active client's detail, so the page always has fresh data. */
-export async function warmMetaSnapshots(workspaceId: string, deadlineMs = 240_000) {
+let lastStatus: boolean | null = null;
+/** Whether Meta still accepts our token. `shared/alerts.ts` turns `ok: false` into an alert (app + phone push). */
+async function saveMetaStatus(workspaceId: string, ok: boolean) {
+  if (lastStatus === ok) return;
+  try {
+    const { error } = await sbAdmin().from('gd_records').upsert({ id: `heartbeat-meta_token-${workspaceId}`, workspace_id: workspaceId, collection: 'sys_heartbeat', data: { job: 'meta_token', ok, at: new Date().toISOString() }, updated_at: new Date().toISOString() });
+    if (!error) lastStatus = ok;
+  } catch { /* only a status note */ }
+}
+
+/**
+ * Load the ranges the campaigns page shows, so it opens on fresh data. Split into parts that run in separate cron
+ * slots, because one Cloudflare run may send only 50 requests (it stopped finishing after the move, on 2026-11-30).
+ */
+export type WarmPart = 'short' | 'long' | 'accounts';
+export async function warmMetaSnapshots(workspaceId: string, part: WarmPart = 'short') {
   if (!metaCampaignsReady()) return { skipped: 'not_configured' };
   const t0 = Date.now();
-  const done: string[] = [];
-  const failed: string[] = [];
-  let active: string[] = [];
-  for (const days of [7, 1, 14, 30, 3, 28]) {
-    if (Date.now() - t0 > deadlineMs) break;
-    try {
+  let done = 0;
+  if (part !== 'accounts') {
+    const actionLogs = await listVerifiedActionLogs(workspaceId).catch(() => []);
+    for (const days of part === 'short' ? [7, 1, 14] : [30, 3, 28]) {
       const ov: any = await campaignsOverview(workspaceId, { days, force: true });
-      await saveMetaSnapshot(workspaceId, overviewSnapKey({ days }), { ...ov, actionLogs: await listVerifiedActionLogs(workspaceId).catch(() => []) });
-      if (days === 30) active = (ov.accounts ?? []).filter((a: any) => a.spend > 0).map((a: any) => a.accountId);
-      done.push(`ov:${days}`);
-    } catch (e) { failed.push(`ov:${days}`); console.error('warm overview', days, e); }
+      await saveMetaSnapshot(workspaceId, overviewSnapKey({ days }), { ...ov, actionLogs });
+      done++;
+    }
+    return { done, ms: Date.now() - t0 };
   }
-  for (const accountId of active) {
-    for (const days of [14, 7]) {
-      if (Date.now() - t0 > deadlineMs) break;
-      try {
-        const det = await campaignsAccountDetail(accountId, { days });
-        await saveMetaSnapshot(workspaceId, accountSnapKey(accountId, { days }), det);
-        done.push(`acc:${accountId}:${days}`);
-      } catch (e) { failed.push(`acc:${accountId}:${days}`); console.error('warm account', accountId, e); }
+  const month = (await loadMetaSnapshot(workspaceId, overviewSnapKey({ days: 30 })))?.payload;
+  const active: string[] = (month?.accounts ?? []).filter((a: any) => a.spend > 0).map((a: any) => a.accountId);
+  const failed: string[] = [];
+  for (const days of [14, 7]) {
+    for (let i = 0; i < active.length; i += 4) {
+      const now = new Date().toISOString();
+      const rows = (await Promise.all(active.slice(i, i + 4).map(async (accountId) => {
+        try {
+          const key = accountSnapKey(accountId, { days });
+          return { id: snapId(workspaceId, key), workspace_id: workspaceId, collection: 'meta_snapshots', data: { key, fetchedAt: now, payload: await campaignsAccountDetail(accountId, { days }) }, updated_at: now };
+        } catch (e) { failed.push(`${accountId}:${days}`); console.error('warm account', accountId, e); return null; }
+      }))).filter((r): r is NonNullable<typeof r> => !!r);
+      if (rows.length) { const { error } = await sbAdmin().from('gd_records').upsert(rows); if (error) throw error; }
+      done += rows.length;
     }
   }
-  return { done: done.length, failed, ms: Date.now() - t0 };
+  return { done, failed, ms: Date.now() - t0 };
 }
 
 /** Health check: is the ads token valid, and how many ad accounts does it see? */

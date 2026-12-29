@@ -84,7 +84,7 @@ export async function deepHealth(workspaceId: string, userId: string, host = '')
       const text = `יומי: ${d ? when(d) : 'עוד לא רץ'} · תזכורות: ${r ? when(r) : 'עוד לא רץ'} · טעינת קמפיינים: ${w ? when(w) : 'עוד לא רץ'}`;
       // A job that has a heartbeat but stopped is a fault; one that hasn't run yet since this update is just pending.
       if ((r && hoursAgo(r) > 0.5) || (d && hoursAgo(d) > 30)) return err(text);
-      if (!w) return { ...warn(`${text}. הטעינה האוטומטית רצה ב-5:30 וב-13:00`), fix: { label: 'טען נתוני קמפיינים עכשיו', action: 'meta_warm' } };
+      if (!w || (metaCampaignsReady() && hoursAgo(w) > 30)) return { ...warn(`${text}. הטעינה האוטומטית רצה בבוקר ובצהריים`), fix: { label: 'טען נתוני קמפיינים עכשיו', action: 'meta_warm' } };
       return ok(text);
     },
     meta: async () => (metaReady() ? ok(`שיווק: מחובר כ-${await metaPing()}`) : off()),

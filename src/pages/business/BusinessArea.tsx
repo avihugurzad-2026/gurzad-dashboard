@@ -6,7 +6,7 @@ import { isAdigitalBusiness } from './MetaCampaignsPage';
 import { RevenueView } from './IntegrationsPanel';
 import { TeamView } from './TeamView';
 import { BizOrderSheet } from './BizOrder';
-import { moneyOf, useBizOps, useBizRevenue, useBizRevenueState } from '../../lib/bizRevenue';
+import { moneyOf, staffPay, useBizOps, useBizRevenue, useBizRevenueState } from '../../lib/bizRevenue';
 import type { Rec } from '../../data/types';
 import type { OpsSnapshot } from '../../../shared/integrations';
 import { canSee, getAccess, useCollection, useDerived, store } from '../../data/store';
@@ -115,6 +115,11 @@ function BizOverview({ biz }: { biz: Rec }) {
   const synced = revs.map((r) => r.lastSyncAt).filter(Boolean).sort().pop();
   const d = (a: number, b: number) => (b ? (a - b) / Math.abs(b) : null);
   const hasData = s.series.some((m) => m.income || m.expense);
+  const manual = useCollection('biz_expenses', (r) => r.business_id === biz.id, [biz.id]);
+  const pay = ops ? staffPay(ops, manual, lastMonthOf(ops)).from : null;
+  const expenseNote = !ops ? null : noExpenses(ops) && !s.cur.expense ? 'לא הוגדרו הוצאות ב־Buyz'
+    : pay === 'buyz' ? 'כולל הוצאות ושכר מ־Buyz' : pay === 'manual' ? 'כולל שכר שהוזן ידנית'
+    : <span className="neg">בלי שכר עובדים, עוד לא התקבל מ־Buyz</span>;
   const x = useDerived(() => {
     const inv = store.all('invoices').filter((i) => i.business_id === biz.id && i.status !== 'בוטלה' && i.status !== 'טיוטה');
     const open = inv.filter((i) => i.status !== 'שולמה');
@@ -147,8 +152,8 @@ function BizOverview({ biz }: { biz: Rec }) {
         </div>
       )}
       <Card className="lg-3 md-6 sm-6"><Kpi label="הכנסות החודש" icon={TrendingUp} tone={TONE} value={hasData ? money(s.cur.income * k) : 'אין נתונים עדיין'} delta={d(s.cur.income, s.prev.income)} foot={src ? `לפני מע״מ · כולל ${src}` : 'לפני מע״מ'} /></Card>
-      <Card className="lg-3 md-6 sm-6"><Kpi label="הוצאות החודש" icon={Receipt} tone={TONE} value={hasData ? money(s.cur.expense * k) : 'אין נתונים עדיין'} delta={d(s.cur.expense, s.prev.expense)} invert foot={ops ? (payrollOf(ops) == null ? <span className="neg">בלי שכר עובדים, עוד לא התקבל מ־Buyz</span> : 'כולל הוצאות ושכר מ־Buyz') : 'לפני מע״מ'} /></Card>
-      <Card className="lg-3 md-6 sm-6"><Kpi label="רווח החודש" icon={Wallet} tone={TONE} value={hasData ? <span className={s.cur.profit < 0 ? 'neg' : ''}>{money(mine ? myProfit.slice(-1)[0]! : s.cur.profit)}</span> : 'אין נתונים עדיין'} delta={d(s.cur.profit, s.prev.profit)} foot={direct ? `כולל ${money(direct)} תמלוגים` : s.cur.income ? `שולי רווח ${percent(s.cur.profit / s.cur.income)}` : undefined} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label="הוצאות החודש" icon={Receipt} tone={TONE} value={hasData && !(ops && noExpenses(ops) && !s.cur.expense) ? money(s.cur.expense * k) : 'אין נתונים עדיין'} delta={d(s.cur.expense, s.prev.expense)} invert foot={ops ? expenseNote : 'לפני מע״מ'} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label="רווח החודש" icon={Wallet} tone={TONE} value={hasData ? <span className={s.cur.profit < 0 ? 'neg' : ''}>{money(mine ? myProfit.slice(-1)[0]! : s.cur.profit)}</span> : 'אין נתונים עדיין'} delta={d(s.cur.profit, s.prev.profit)} foot={ops && !pay ? 'לפני שכר עובדים והוצאות שלא התקבלו' : direct ? `כולל ${money(direct)} תמלוגים` : s.cur.income ? `שולי רווח ${percent(s.cur.profit / s.cur.income)}` : undefined} /></Card>
       <Card className="lg-3 md-6 sm-6" to={`/business/${biz.id}/invoices`}><Kpi label="לקוחות חייבים" icon={Banknote} tone={TONE} value={money(s.receivable)} foot={s.overdue.length ? <span className="neg">{money(s.overdueTotal)} באיחור</span> : 'כולל מע״מ · אין איחורים'} /></Card>
 
       {pays && <RoyaltyCard r={pays} />}
@@ -326,27 +331,30 @@ function Clients({ biz }: { biz: Rec }) {
   );
 }
 
-/** This month's staff pay, or null when Buyz has not given it. */
-const payrollOf = (ops: OpsSnapshot) => ops.expenses.payroll?.[ops.months[ops.months.length - 1]] ?? null;
+const lastMonthOf = (ops: OpsSnapshot) => ops.months[ops.months.length - 1];
+/** Nothing is defined in Buyz for this business: "no data", not an expense of 0. */
+const noExpenses = (ops: OpsSnapshot) => !ops.expenses.lines.length && ops.expenses.byMonth.every((m) => !m.total);
 const CALC: Record<string, string> = { fixed_monthly: 'קבועה', per_participant: 'לפי משתתף', percent: 'אחוז מההכנסות' };
 
 /** Every expense Buyz reports for this month, so the total in the overview can be checked line by line. */
-function BuyzExpenses({ ops }: { ops: OpsSnapshot }) {
-  const month = ops.months[ops.months.length - 1];
-  const pay = payrollOf(ops);
+function BuyzExpenses({ ops, manual, onPay }: { ops: OpsSnapshot; manual: Rec[]; onPay: () => void }) {
+  const month = lastMonthOf(ops);
+  const { amount: pay, from } = staffPay(ops, manual, month);
+  const buyzTotal = ops.expenses.byMonth.find((m) => m.month === month)?.total ?? 0;
   const lines = ops.expenses.lines.filter((l) => l.cost == null || l.cost > 0).sort((a, b) => (b.cost ?? b.amount) - (a.cost ?? a.amount));
   return (
     <Card className="flush lg-12">
       <div className="card-head" style={{ padding: '20px 20px 8px', marginBottom: 0 }}>
-        <div><h2>הוצאות החודש מ־Buyz</h2><div className="sub">מתעדכן לבד · כפי שהוגדר ב־Buyz</div></div>
-        <b className="num" style={{ fontWeight: 500 }}>{money(ops.expenses.byMonth.find((m) => m.month === month)?.total ?? 0)}</b>
+        <div><h2>הוצאות החודש</h2><div className="sub">הוצאות מ־Buyz ושכר עובדים</div></div>
+        <b className="num" style={{ fontWeight: 500 }}>{money(buyzTotal + (from === 'manual' ? pay! : 0))}</b>
       </div>
       <div className="list">
         <div className="li">
           <span className="li-icon"><Users size={18} /></span>
-          <span className="li-main"><span className="li-title" style={{ display: 'block' }}>שכר עובדים</span><span className="li-meta">{pay == null ? 'עוד לא התקבל מ־Buyz, ולא כלול בסכום' : 'מתחילת החודש'}</span></span>
-          <span className="li-amount">{pay == null ? 'חסר' : money(pay)}</span>
+          <span className="li-main"><span className="li-title" style={{ display: 'block' }}>שכר עובדים</span><span className="li-meta">{from === 'buyz' ? 'מ־Buyz, מתחילת החודש' : from === 'manual' ? 'הוזן ידנית, עד שיגיע מ־Buyz' : 'עוד לא התקבל מ־Buyz, ולא כלול בסכום'}</span></span>
+          <span className="li-end">{pay != null && <span className="li-amount">{money(pay)}</span>}{from !== 'buyz' && getAccess().role !== 'viewer' && <button className="btn btn-soft btn-sm" onClick={onPay}>{pay == null ? 'הזנת שכר' : 'עדכון'}</button>}</span>
         </div>
+        {!lines.length && <div className="li"><span className="li-icon"><Receipt size={18} /></span><span className="li-main"><span className="li-title" style={{ display: 'block' }}>אין הוצאות מוגדרות ב־Buyz</span><span className="li-meta">כשיוגדרו שם, הן יופיעו כאן לבד</span></span></div>}
         {lines.map((l, i) => (
           <div key={l.label + i} className="li">
             <span className="li-icon"><Receipt size={18} /></span>
@@ -359,20 +367,27 @@ function BuyzExpenses({ ops }: { ops: OpsSnapshot }) {
   );
 }
 
+const PAY_HIDE = ['supplier', 'category'];
 function Expenses({ biz }: { biz: Rec }) {
   const ops = useBizOps(biz.id);
   const rows = useCollection('biz_expenses', (r) => r.business_id === biz.id, [biz.id]);
   const crud = useCrud('biz_expenses', { business_id: biz.id });
+  const payCrud = useCrud('biz_expenses', { business_id: biz.id, staff_pay: true, category: 'שכר' }, { hide: PAY_HIDE });
   const sorted = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const enterPay = () => {
+    const cur = sorted.find((r) => r.staff_pay && (r.date || '').startsWith(lastMonthOf(ops!)));
+    if (cur) payCrud.openEdit(cur); else payCrud.openNew({ title: 'שכר עובדים' });
+  };
   return (
     <Stagger>
-      {ops && <BuyzExpenses ops={ops} />}
+      {ops && <BuyzExpenses ops={ops} manual={rows} onPay={enterPay} />}
       <Card className="flush lg-12">
         <div className="card-head" style={{ padding: '20px 20px 8px', marginBottom: 0 }}><div><h2>הוצאות וספקים</h2><div className="sub">{rows.length} רשומות · סכומים לפני מע״מ</div></div><AddButton small label="הוצאה" onClick={() => crud.openNew()} /></div>
         <RecordList collection="biz_expenses" rows={sorted.slice(0, 60)} scope={{ business_id: biz.id }} icon={Receipt} emptyTitle="אין הוצאות עדיין"
-          title={(r) => r.title} meta={(r) => <>{[r.category, r.supplier, shortDate(r.date)].filter(Boolean).join(' · ')}</>} end={(r) => <span className="li-amount">{money(r.amount_net)}</span>} />
+          title={(r) => r.title} meta={(r) => <>{[r.category, r.supplier, shortDate(r.date), r.staff_pay && ops?.expenses.payroll?.[(r.date || '').slice(0, 7)] != null && 'לא נספר, השכר הגיע מ־Buyz'].filter(Boolean).join(' · ')}</>} end={(r) => <span className="li-amount">{money(r.amount_net)}</span>} />
       </Card>
       {crud.sheet}
+      {payCrud.sheet}
     </Stagger>
   );
 }

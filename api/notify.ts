@@ -1,10 +1,10 @@
 import { waitUntil } from '@vercel/functions';
 import { env, isCron, handler, HttpError, requireMember, safeEqual, sbAdmin } from './_lib/server.js';
-import { notifyWorkspace, pushReady, notifyEvent } from './_lib/push.js';
+import { ensureRentRows, notifyWorkspace, pushReady, notifyEvent } from './_lib/push.js';
 import { mailAssigned, mailDueReminders, mailReady, mailTest } from './_lib/reminders.js';
 import { pushAll } from './_lib/google.js';
 import { ensureTemplatesThrottled, sendDueReminders } from './_lib/wa-reminders.js';
-import { warmMetaSnapshots } from './_lib/meta-campaigns.js';
+import { warmMetaSnapshots, type WarmPart } from './_lib/meta-campaigns.js';
 import { metaCampaignsReady, runMetaDailyAgent, sendMetaYesterdayWhatsAppReport } from './_lib/meta-campaigns.js';
 
 export const maxDuration = 300; // the daily Meta warm-up loads many ranges
@@ -67,9 +67,11 @@ export default handler(async (req, res) => {
   // Daily (see vercel.json): load every Meta range + active clients so the campaigns page always has recent data.
   if (req.query?.job === 'meta_warm') {
     const out: Record<string, unknown> = {};
-    for (const { id } of wss ?? []) { try { out[id] = await warmMetaSnapshots(id); } catch (e) { out[id] = { error: (e as Error).message }; } }
-    await heartbeat('meta_warm');
-    res.json({ ok: true, job: 'meta_warm', result: out });
+    const part = (['short', 'long', 'accounts'].includes(String(req.query.part)) ? req.query.part : 'short') as WarmPart;
+    let failed = 0;
+    for (const { id } of wss ?? []) { try { out[id] = await warmMetaSnapshots(id, part); } catch (e) { failed++; console.error('meta warm', part, id, e); out[id] = { error: (e as Error).message }; } }
+    if (!failed) await heartbeat('meta_warm');
+    res.json({ ok: !failed, job: 'meta_warm', result: out });
     return;
   }
   // Extra morning slots (see vercel.json): only the WhatsApp report, which sends at the hour set in Settings.
@@ -86,6 +88,7 @@ export default handler(async (req, res) => {
   const out: Record<string, unknown> = {};
   for (const { id } of wss ?? []) {
     const r: Record<string, unknown> = {};
+    try { r.rent = await ensureRentRows(id); } catch (e) { console.error('rent rows failed', id, e); r.rent = { error: true }; }
     try { if (pushReady()) r.push = await notifyWorkspace(id); } catch (e) { console.error('notify failed', id, e); r.push = { error: true }; }
     try { if (pushReady() && isFridayIL()) r.weekly = await weeklySpend(id); } catch (e) { console.error('weekly failed', id, e); r.weekly = { error: true }; }
     try { r.mail = await mailDueReminders(id); } catch (e) { console.error('reminders failed', id, e); r.mail = { error: true }; }

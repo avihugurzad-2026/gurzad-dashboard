@@ -44,21 +44,22 @@ export function homeTrend(n = 6) {
 }
 
 /* ---------- business ---------- */
-/** ext: monthly income before VAT pulled from connected systems (Buyz…), added to invoice income. */
-export function bizSeries(bizId: string, n = 6, ext: Record<string, number> = {}, extExp: Record<string, number> = {}) {
+/** ext: monthly income before VAT pulled from connected systems (Buyz…), added to invoice income.
+    buyzPay: months whose staff pay came from Buyz, so pay entered by hand for them is not counted again. */
+export function bizSeries(bizId: string, n = 6, ext: Record<string, number> = {}, extExp: Record<string, number> = {}, buyzPay: string[] = []) {
   const inv = store.all('invoices').filter((i) => i.business_id === bizId && i.status !== 'בוטלה' && i.status !== 'טיוטה');
-  const exp = store.all('biz_expenses').filter((e) => e.business_id === bizId);
+  const exp = store.all('biz_expenses').filter((e) => e.business_id === bizId && !(e.staff_pay && buyzPay.includes((e.date || '').slice(0, 7))));
   return monthsBack(n).map((m) => {
     const income = sum(inv.filter((i) => (i.issue_date || '').startsWith(m)), 'amount_net') + (ext[m] ?? 0);
     const expense = sum(exp.filter((e) => (e.date || '').startsWith(m)), 'amount_net') + (extExp[m] ?? 0);
     return { month: m, income, expense, profit: income - expense };
   });
 }
-export function bizSummary(bizId: string, ext: Record<string, number> = {}, extExp: Record<string, number> = {}) {
+export function bizSummary(bizId: string, ext: Record<string, number> = {}, extExp: Record<string, number> = {}, buyzPay: string[] = []) {
   const inv = store.all('invoices').filter((i) => i.business_id === bizId);
   const open = inv.filter((i) => ['open', 'overdue'].includes(invoiceState(i)));
   const overdue = inv.filter((i) => invoiceState(i) === 'overdue');
-  const series = bizSeries(bizId, 6, ext, extExp);
+  const series = bizSeries(bizId, 6, ext, extExp, buyzPay);
   const cur = series[series.length - 1];
   const prev = series[series.length - 2];
   const mrr = sum(store.all('clients').filter((c) => c.business_id === bizId && c.status === 'פעיל'), 'monthly_fee');
@@ -92,7 +93,7 @@ export function royaltyOf(b: Rec, businesses: Rec[], ext: Record<string, number>
   return { from: b, to, pct, over, months };
 }
 
-type Money = { ext: Record<string, number>; extExp: Record<string, number> };
+type Money = { ext: Record<string, number>; extExp: Record<string, number>; buyzPay?: string[] };
 /** Every business's summary with royalties moved from payer to receiver, and `mine`: the owner's profit per month. */
 export function bizSummaries(businesses: Rec[], moneyOf: (id: string) => Money) {
   const base = new Map(businesses.map((b) => [b.id, moneyOf(b.id)]));
@@ -104,7 +105,7 @@ export function bizSummaries(businesses: Rec[], moneyOf: (id: string) => Money) 
     const gets = royalties.filter((r) => r.to?.id === b.id);
     pays?.months.forEach((m) => { extExp[m.month] = (extExp[m.month] ?? 0) + m.net; });
     gets.forEach((r) => r.months.forEach((m) => { ext[m.month] = (ext[m.month] ?? 0) + m.net; }));
-    const s = bizSummary(b.id, ext, extExp);
+    const s = bizSummary(b.id, ext, extExp, base.get(b.id)!.buyzPay);
     const share = (b.owner_pct ?? 100) / 100;
     const mine = s.series.map((m, i) => m.profit * share + (pays && !pays.to ? pays.months[i].net : 0));
     return { b, s, pays, gets, mine };
