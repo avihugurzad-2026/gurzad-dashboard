@@ -62,9 +62,9 @@ function HomeOverview() {
   return (
     <Stagger>
       <Card className="hero hero-lime lg-5 md-12">
-        <div className="spread"><span className="hero-label"><PiggyBank size={16} />נשאר בתקציב החודש</span><span className="hero-chip">{d.m.budget ? `${Math.round((d.m.spent / d.m.budget) * 100)}% נוצל` : 'ללא תקציב'}</span></div>
-        <div className="hero-num"><DotNum value={prefs.hide ? '•••' : money(Math.abs(left)).replace(/\s/g, '')} label={money(left)} /></div>
-        <div className="hero-sub">{left < 0 ? 'חריגה מהתקציב · ' : ''}יצאו {money(d.m.spent)} מתוך {money(d.m.budget)}</div>
+        <div className="spread"><span className="hero-label"><PiggyBank size={16} />{d.m.budget ? 'נשאר בתקציב החודש' : 'הוצאות החודש'}</span><span className="hero-chip">{d.m.budget ? `${Math.round((d.m.spent / d.m.budget) * 100)}% נוצל` : 'ללא תקציב'}</span></div>
+        <div className="hero-num"><DotNum value={prefs.hide ? '•••' : money(Math.abs(d.m.budget ? left : d.m.spent)).replace(/\s/g, '')} label={money(d.m.budget ? left : d.m.spent)} /></div>
+        <div className="hero-sub">{d.m.budget ? <>{left < 0 ? 'חריגה מהתקציב · ' : ''}יצאו {money(d.m.spent)} מתוך {money(d.m.budget)}</> : 'עוד לא הוגדר תקציב'}</div>
         <div className="hero-ticks" role="img" aria-label="הוצאות לפי יום בחודש">
           {daily.map((v, i) => <i key={i} className={i < new Date().getDate() ? 'on' : ''} style={{ height: `${12 + (v / dailyMax) * 88}%` }} />)}
         </div>
@@ -198,9 +198,9 @@ function Budget() {
 
   return (
     <Stagger>
-      <Card className="lg-4 md-6 sm-6"><Kpi label="הכנסות החודש" icon={ArrowDownLeft} tone={TONE} value={money(d.income)} /></Card>
+      <Card className="lg-4 md-6 sm-6"><Kpi label="הכנסות החודש" icon={ArrowDownLeft} tone={TONE} value={d.income ? money(d.income) : 'אין נתונים עדיין'} /></Card>
       <Card className="lg-4 md-6 sm-6"><Kpi label="הוצאות החודש" icon={ArrowUpRight} tone={TONE} value={money(d.spent)} foot={d.budget ? `תקציב ${money(d.budget)}` : undefined} /></Card>
-      <Card className="lg-4 md-12"><Kpi label="נשאר" icon={PiggyBank} tone={TONE} value={<span className={d.income - d.spent < 0 ? 'neg' : ''}>{money(d.income - d.spent)}</span>} foot="הכנסות פחות הוצאות" /></Card>
+      <Card className="lg-4 md-12"><Kpi label="נשאר" icon={PiggyBank} tone={TONE} value={d.income ? <span className={d.income - d.spent < 0 ? 'neg' : ''}>{money(d.income - d.spent)}</span> : 'אין נתונים עדיין'} foot={d.income ? 'הכנסות פחות הוצאות' : 'חסרות הכנסות החודש'} /></Card>
 
       <Card className="lg-5 md-12" style={{ alignSelf: 'start' }}>
         <CardHead title="תקציב לפי קטגוריה"><AddButton small label="סעיף" onClick={() => budCrud.openNew()} /></CardHead>

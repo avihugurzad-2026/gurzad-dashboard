@@ -50,7 +50,10 @@ const CRONS: Record<string, string[]> = {
   '03:40': ['/api/integrations'],
   '03:50': ['/api/integrations'],
   '03:20': ['/api/google?action=drive-backup'],
-  '03:30': ['/api/notify?job=meta_warm'],
+  // Three parts, each in its own run: a run may send 50 requests at most on the free plan.
+  '03:30': ['/api/notify?job=meta_warm&part=short'],
+  '04:10': ['/api/notify?job=meta_warm&part=long'],
+  '04:20': ['/api/notify?job=meta_warm&part=accounts'],
   '04:00': ['/api/notify?job=wa&slot=4'],
   '05:00': ['/api/status-check', '/api/notify?job=wa&slot=5'],
   '05:10': ['/api/notify'],
@@ -59,7 +62,9 @@ const CRONS: Record<string, string[]> = {
   '08:00': ['/api/notify?job=wa&slot=8'],
   '09:00': ['/api/notify?job=wa&slot=9'],
   '10:00': ['/api/notify?job=wa&slot=10'],
-  '11:00': ['/api/notify?job=meta_warm&slot=noon'],
+  '11:00': ['/api/notify?job=meta_warm&part=short&slot=noon'],
+  '11:10': ['/api/notify?job=meta_warm&part=long&slot=noon'],
+  '11:20': ['/api/notify?job=meta_warm&part=accounts&slot=noon'],
 };
 
 const SECURITY_HEADERS: Record<string, string> = {

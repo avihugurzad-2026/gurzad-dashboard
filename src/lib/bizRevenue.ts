@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { DEMO } from './config';
+import type { Rec } from '../data/types';
 import type { ConnectionView, OpsSnapshot, ProviderInfo, RevenueSnapshot } from '../../shared/integrations';
 
 // Live revenue pulled from each business's connected systems (Buyz, Morning…).
@@ -92,13 +93,26 @@ export function useBizOps(bizId: string) { return opsOf(useBizRevenueState(), bi
 
 /** Monthly expenses from the connected system (Buyz fixed/variable expenses), as { 'YYYY-MM': amount }. */
 export function externalExpense(ops: OpsSnapshot | null): Record<string, number> {
-  return Object.fromEntries((ops?.expenses.byMonth ?? []).map((m) => [m.month, m.total]));
+  if (!ops) return {};
+  // Buyz gives fixed expenses as they are defined today, with no start date. Before the first sale they are not
+  // this business's real expenses (a branch that opened in November showed losses from July). Staff pay is dated, so it stays.
+  const opened = ops.months.find((m) => (ops.revenue[m] ?? 0) > 0);
+  return Object.fromEntries(ops.expenses.byMonth.map((m) => [m.month, opened && m.month < opened ? ops.expenses.payroll?.[m.month] ?? 0 : m.total]));
+}
+
+/** Staff pay of a month: from Buyz when it sends it, else what was entered by hand (`staff_pay` expenses), else missing. */
+export function staffPay(ops: OpsSnapshot, manual: Rec[], month: string): { amount: number | null; from: 'buyz' | 'manual' | null } {
+  const buyz = ops.expenses.payroll?.[month];
+  if (buyz != null) return { amount: buyz, from: 'buyz' };
+  const rows = manual.filter((e) => e.staff_pay && (e.date || '').startsWith(month));
+  return rows.length ? { amount: rows.reduce((a, e) => a + (Number(e.amount_net) || 0), 0), from: 'manual' } : { amount: null, from: null };
 }
 
 /** Income and expenses the connected systems report for one business. */
 export function moneyOf(s: State, bizId: string, vatRate: (date: string) => number) {
   const ops = opsOf(s, bizId);
-  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops) };
+  const buyzPay = Object.entries(ops?.expenses.payroll ?? {}).filter(([, v]) => v != null).map(([m]) => m);
+  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops), buyzPay };
 }
 
 /** Monthly income before VAT: from the revenue API when connected, else from the Buyz database (invoices incl. VAT). */

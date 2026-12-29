@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, BellRing, Building2, CalendarRange, Check, ChevronLeft, ClipboardCheck, FileSignature, IdCard, ImagePlus, Images, KeyRound, ListChecks, Lock, Mail, MessageCircle, Pencil, Phone, Trash2, TrendingUp, UserRound, Wallet, X } from 'lucide-react';
 import type { Rec } from '../../data/types';
 import { getAccess, store, uploadPhoto, useCollection, useDerived, useRecord } from '../../data/store';
+import { DEFAULT_ALERT_RULES } from '../../../shared/alerts';
 import { alerts, portfolio, propMetrics } from '../../data/derive';
 import { daysUntil, longDate, money, monthLong, percent, relDay, shortDate, today } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
@@ -335,7 +336,10 @@ function Photos({ p }: { p: Rec }) {
 
 /* ================= Alert rules ================= */
 export function AlertRules() {
-  const rules = useCollection('alert_rules');
+  const saved = useCollection('alert_rules');
+  const rules: Rec[] = saved.length ? saved : DEFAULT_ALERT_RULES;
+  /** The first change turns the built-in rules into saved ones. */
+  const own = (id: string): Rec => saved.length ? saved.find((r) => r.id === id)! : [...DEFAULT_ALERT_RULES].reverse().map(({ id: d, ...r }) => ({ d, rec: store.add('alert_rules', r) })).find((x) => x.d === id)?.rec as Rec;
   const crud = useCrud('alert_rules');
   const active = useDerived(() => alerts().filter((a) => a.area === 'invest'));
   const explain = (r: Rec) => ({
@@ -349,22 +353,22 @@ export function AlertRules() {
   return (
     <>
       <Link to="/invest" className="card-link" style={{ marginTop: 12 }}><ArrowRight size={15} />כל הנכסים</Link>
-      <PageHead tag="ניהול השקעות" tone={TONE} title="חוקי התראה" sub="מגדירים פעם אחת מתי להתריע. המערכת בודקת כל נכס לפי החוקים."><AddButton label="חוק חדש" onClick={() => crud.openNew()} /></PageHead>
+      <PageHead tag="ניהול השקעות" tone={TONE} title="חוקי התראה" sub="מגדירים פעם אחת מתי להתריע. המערכת בודקת כל נכס לפי החוקים."><AddButton label="חוק חדש" onClick={() => { if (!saved.length) own(''); crud.openNew(); }} /></PageHead>
       <Stagger>
         <Card className="flush lg-8 md-12">
           {rules.length === 0 ? <Empty icon={BellRing} title="אין חוקים" text="בלי חוקים לא יופיעו התראות על נכסים." /> : (
             <div className="list">{rules.map((r) => (
-              <div key={r.id} className="li clickable" onClick={() => crud.openEdit(r)}>
+              <div key={r.id} className="li clickable" onClick={() => crud.openEdit(own(r.id))}>
                 <span className="li-icon"><BellRing size={18} /></span>
                 <div className="li-main"><div className="li-title">{r.name}</div><div className="li-meta">{explain(r)} · {r.channel}</div></div>
-                <div className="li-end" onClick={(e) => e.stopPropagation()}><Toggle checked={!!r.enabled} onChange={(v) => store.update('alert_rules', r.id, { enabled: v })} label={`הפעלת ${r.name}`} /></div>
+                <div className="li-end" onClick={(e) => e.stopPropagation()}><Toggle checked={!!r.enabled} onChange={(v) => store.update('alert_rules', own(r.id).id, { enabled: v })} label={`הפעלת ${r.name}`} /></div>
               </div>
             ))}</div>
           )}
         </Card>
         <Card className="soft lg-4 md-12" style={{ alignSelf: 'start' }}>
           <Kpi label="התראות פעילות כרגע" icon={BellRing} tone={TONE} value={<span className="num">{active.length}</span>} />
-          <p className="meta" style={{ marginTop: 12 }}>התראות בערוץ ״באפליקציה״ פעילות כבר עכשיו. שליחה בוואטסאפ ובמייל תתחיל אחרי חיבור Kapso ושירות המייל במסך ההגדרות.</p>
+          <p className="meta" style={{ marginTop: 12 }}>התראות בערוץ ״באפליקציה״ פעילות כבר עכשיו. הן נשלחות גם כהתראה לטלפון, אם הפעלת התראות.</p>
         </Card>
       </Stagger>
       {crud.sheet}

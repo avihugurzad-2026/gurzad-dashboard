@@ -2,8 +2,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Briefcase, Building2, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Home, Wallet } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, upcoming, vatRate } from '../data/derive';
-import { moneyOf, opsOf, useBizRevenueState } from '../lib/bizRevenue';
-import { canSee, useCollection, useDerived } from '../data/store';
+import { moneyOf, opsOf, staffPay, useBizRevenueState } from '../lib/bizRevenue';
+import { canSee, store, useCollection, useDerived } from '../data/store';
 import { greeting, money, moneyRaw, percent, relDay, shortDate } from '../lib/format';
 import { usePrefs } from '../lib/prefs';
 import { Card, DotNum, Empty, Kpi, Meter, PageHead, Stagger, Badge } from '../ui/kit';
@@ -26,11 +26,12 @@ export function Overview() {
     const pf = portfolio();
     const bizProfit = biz.reduce((a, x) => a + (x.mine.slice(-1)[0] ?? 0), 0);
     const bizProfitPrev = biz.reduce((a, x) => a + (x.mine.slice(-2)[0] ?? 0), 0);
-    const noPay = businesses.some((b) => { const o = opsOf(rev, b.id); return !!o && o.expenses.payroll?.[o.months[o.months.length - 1]] == null; });
+    const noPay = businesses.some((b) => { const o = opsOf(rev, b.id); return !!o && o.expenses.lines.length > 0 && staffPay(o, store.all('biz_expenses').filter((e) => e.business_id === b.id), o.months[o.months.length - 1]).amount == null; });
     return { hm, trend, biz, pf, bizProfit, bizProfitPrev, noPay, list: alerts(), up: upcoming(14), up30: upcoming(30) };
   }, [businesses, prefs.hide, rev]);
 
-  const net = d.hm.income - d.hm.spent;
+  const noIncome = !d.hm.income; // nothing recorded as income: show what was spent, not a "minus"
+  const net = noIncome ? d.hm.spent : d.hm.income - d.hm.spent;
   const shown = d.list.slice(0, 7);
   const urgent = d.list.filter((a) => a.level === 'danger').length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -69,13 +70,13 @@ export function Overview() {
         {/* Hero: household cash flow this month */}
         <Card className="hero lg-5 md-12" style={{ padding: 'var(--s-6)' }}>
           <div className="spread">
-            <span className="hero-label"><Wallet size={16} />תזרים הבית החודש</span>
-            <span className="hero-chip">{net >= 0 ? 'בפלוס' : 'במינוס'}</span>
+            <span className="hero-label"><Wallet size={16} />{noIncome ? 'הוצאות הבית החודש' : 'תזרים הבית החודש'}</span>
+            <span className="hero-chip">{noIncome ? 'בלי הכנסות רשומות' : net >= 0 ? 'בפלוס' : 'במינוס'}</span>
           </div>
           <div className="hero-num">
             <DotNum value={prefs.hide ? '•••' : moneyRaw(Math.abs(net)).replace(/\s/g, '')} label={money(net)} />
           </div>
-          <div className="hero-sub">נכנסו {money(d.hm.income)} · יצאו {money(d.hm.spent)}</div>
+          <div className="hero-sub">{noIncome ? 'כדי לראות תזרים, מוסיפים הכנסה במסך הבית' : <>נכנסו {money(d.hm.income)} · יצאו {money(d.hm.spent)}</>}</div>
           <div style={{ marginTop: 18, opacity: 0.9 }}><DotStrip values={d.trend.flatMap((t) => [t.income, t.spent, 0]).slice(0, -1)} /></div>
         </Card>
 

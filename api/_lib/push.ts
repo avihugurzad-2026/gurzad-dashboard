@@ -1,3 +1,4 @@
+import { expectedRent } from '../../shared/rent.js';
 import webpush from 'web-push';
 import { env, has, sbAdmin } from './server.js';
 import { computeAlerts, DEFAULT_NOTIFY_PREFS, digest, wants, type Alert, type NotifyPrefs } from '../../shared/alerts.js';
@@ -60,6 +61,25 @@ async function fanOut(workspaceId: string, build: (allowed: (a: Alert) => boolea
     if (msg && await sendPush(s as Sub, msg)) sent++;
   }
   return sent;
+}
+
+/** This month's rent, and the next month's in its last days, as unpaid rows. A month that already has a row is left alone. */
+export async function ensureRentRows(workspaceId: string) {
+  const sb = sbAdmin();
+  const { data, error } = await sb.from('gd_records').select('id, collection, data').eq('workspace_id', workspaceId).in('collection', ['properties', 'leases', 'rent_payments']);
+  if (error) throw error;
+  const of = (c: string): Row[] => (data ?? []).filter((r) => r.collection === c).map((r) => ({ ...(r.data as object), id: r.id }));
+  const today = todayIL();
+  const soon = new Date(Date.parse(today + 'T12:00:00Z') + 5 * 864e5).toISOString();
+  const months = [...new Set([today.slice(0, 7), soon.slice(0, 7)])];
+  const leases = of('leases'), paid = of('rent_payments');
+  const rows = of('properties').filter((p) => p.status === 'מושכר').flatMap((p) => months.flatMap((month) => {
+    if (paid.some((x) => x.property_id === p.id && x.month === month)) return [];
+    const r = expectedRent(leases.filter((l) => l.property_id === p.id), month);
+    return r ? [{ id: `rent-${p.id}-${month}`, workspace_id: workspaceId, collection: 'rent_payments', data: { property_id: p.id, month, amount: r.amount, due_date: r.due, paid_amount: 0, paid_date: '', auto: true } }] : [];
+  }));
+  if (rows.length) { const { error: e } = await sb.from('gd_records').upsert(rows, { onConflict: 'id', ignoreDuplicates: true }); if (e) throw e; }
+  return rows.length;
 }
 
 /** Daily run for one workspace: push what is new since the last run; urgent items are repeated every 3 days. */

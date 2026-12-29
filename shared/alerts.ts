@@ -10,6 +10,15 @@ export type AlertCtx = { today: string; money?: (n: number) => string };
 const ils = (n: number) => '₪' + Math.round(n).toLocaleString('he-IL');
 const sum = (rows: Row[], key: string) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
 
+/** Property alert rules in force until the owner saves rules of their own. */
+export const DEFAULT_ALERT_RULES: Row[] = [
+  { id: 'def-late', name: 'שכירות לא שולמה', kind: 'איחור בתשלום שכירות', threshold: 5, channel: 'באפליקציה', enabled: true },
+  { id: 'def-lease', name: 'חוזה מסתיים', kind: 'סיום חוזה מתקרב', threshold: 90, channel: 'באפליקציה', enabled: true },
+  { id: 'def-ins', name: 'ביטוח מבנה', kind: 'ביטוח מבנה פג', threshold: 30, channel: 'באפליקציה', enabled: true },
+  { id: 'def-task', name: 'משימה תקועה', kind: 'משימה פתוחה זמן רב', threshold: 7, channel: 'באפליקציה', enabled: true },
+  { id: 'def-vac', name: 'נכס עומד ריק', kind: 'נכס פנוי', threshold: 30, channel: 'באפליקציה', enabled: false },
+];
+
 export function computeAlerts(get: (collection: string) => Row[], ctx: AlertCtx): Alert[] {
   const money = ctx.money ?? ils;
   const t0 = new Date(ctx.today + 'T12:00:00').getTime();
@@ -52,6 +61,8 @@ export function computeAlerts(get: (collection: string) => Row[], ctx: AlertCtx)
   });
 
   // ---- business ----
+  if (get('sys_heartbeat').some((h) => h.job === 'meta_token' && h.ok === false))
+    push({ id: 'meta-token', level: 'danger', area: 'business', title: 'החיבור לקמפיינים במטא התנתק', detail: 'אין נתוני קמפיינים ואין דוח בוקר עד שמחדשים את החיבור', to: '/settings', sort: -200 });
   get('businesses').forEach((b) => {
     const inv = get('invoices').filter((i) => i.business_id === b.id);
     inv.filter((i) => live(i) && i.status !== 'שולמה' && i.due_date && daysUntil(i.due_date) < 0).forEach((i) =>
@@ -63,7 +74,8 @@ export function computeAlerts(get: (collection: string) => Row[], ctx: AlertCtx)
   });
 
   // ---- investments — driven by user-defined rules ----
-  const rules = get('alert_rules').filter((r) => r.enabled);
+  const saved = get('alert_rules');
+  const rules = (saved.length ? saved : DEFAULT_ALERT_RULES).filter((r) => r.enabled);
   const rule = (k: string) => rules.find((r) => r.kind === k);
   get('properties').forEach((p) => {
     const pays = get('rent_payments').filter((x) => x.property_id === p.id);
