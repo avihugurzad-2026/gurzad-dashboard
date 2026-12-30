@@ -97,7 +97,7 @@ export function externalExpense(ops: OpsSnapshot | null): Record<string, number>
   // Buyz gives fixed expenses as they are defined today, with no start date. Before the first sale they are not
   // this business's real expenses (a branch that opened in November showed losses from July). Staff pay is dated, so it stays.
   const opened = ops.months.find((m) => (ops.revenue[m] ?? 0) > 0);
-  return Object.fromEntries(ops.expenses.byMonth.map((m) => [m.month, opened && m.month < opened ? ops.expenses.payroll?.[m.month] ?? 0 : m.total]));
+  return Object.fromEntries(ops.expenses.byMonth.map((m) => [m.month, opened && m.month < opened && ops.expenses.full?.[m.month] == null ? ops.expenses.payroll?.[m.month] ?? 0 : m.total]));
 }
 
 /** Staff pay of a month: from Buyz when it sends it, else what was entered by hand (`staff_pay` expenses), else missing. */
@@ -112,7 +112,7 @@ export function staffPay(ops: OpsSnapshot, manual: Rec[], month: string): { amou
 export function moneyOf(s: State, bizId: string, vatRate: (date: string) => number) {
   const ops = opsOf(s, bizId);
   const buyzPay = Object.entries(ops?.expenses.payroll ?? {}).filter(([, v]) => v != null).map(([m]) => m);
-  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops), buyzPay };
+  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops), buyzPay, buyzFull: Object.keys(ops?.expenses.full ?? {}) };
 }
 
 /** Monthly income before VAT: from the revenue API when connected, else from the Buyz database (invoices incl. VAT). */

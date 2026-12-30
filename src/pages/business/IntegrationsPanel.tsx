@@ -3,6 +3,7 @@ import { CircleAlert, KeyRound, Plug, RefreshCw, TrendingUp, Unplug } from 'luci
 import { useCollection } from '../../data/store';
 import { api } from '../../lib/api';
 import { DEMO } from '../../lib/config';
+import { vatRate } from '../../data/derive';
 import { money, monthName, number, shortDate } from '../../lib/format';
 import { BarChart } from '../../ui/charts';
 import { Badge, Card, CardHead, Empty, Kpi } from '../../ui/kit';
@@ -128,7 +129,7 @@ export function RevenueView({ name, snap, k = 1 }: { name: string; snap: Revenue
   const hasMonthly = snap.monthly.some((m) => m.total > 0);
   return (
     <>
-      <Card className="lg-3 md-6 sm-6"><Kpi label={`מחזור החודש · ${name}`} icon={TrendingUp} tone={TONE} value={money(s.total * k)} foot={snap.vatIncluded === false ? 'לפני מע״מ' : 'כפי שמופק (כולל מע״מ)'} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label={`מחזור החודש · ${name}`} icon={TrendingUp} tone={TONE} value={money(s.total * k)} foot={snap.vatIncluded === false ? 'לא כולל מע״מ' : <span>כולל מע״מ · לא כולל: <bdi>{money((s.total * k) / (1 + vatRate()))}</bdi></span>} /></Card>
       <Card className="lg-3 md-6 sm-6"><Kpi label="עסקאות החודש" tone={TONE} value={number(s.count)} foot={s.average ? `ממוצע ${money(s.average)}` : undefined} /></Card>
       <Card className="lg-3 md-6 sm-6"><Kpi label="ממתין לתשלום" tone={TONE} value={money(s.unpaid * k)} /></Card>
       <Card className="lg-3 md-6 sm-6"><Kpi label="אמצעי תשלום מוביל" tone={TONE} value={snap.methods[0]?.label || 'אין נתונים עדיין'} foot={snap.methods[0] ? money(snap.methods[0].total * k) : undefined} /></Card>

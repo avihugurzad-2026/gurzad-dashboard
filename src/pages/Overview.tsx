@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Building2, CalendarDays, ChevronLeft, Home, Megaphone, TrendingUp } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, sum, upcoming, vatRate } from '../data/derive';
+import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, sum, upcoming, vatRate, withVat } from '../data/derive';
 import { moneyOf, opsOf, staffPay, useBizRevenueState } from '../lib/bizRevenue';
 import { canSee, store, useCollection, useDerived } from '../data/store';
 import { greeting, money, monthLong, monthsBack, number, relDay, shortDate } from '../lib/format';
@@ -68,7 +68,7 @@ export function Overview() {
           {canSee('home') && <FolderCard to="/home" title="בית" icon={Home} tone={TONE.home} value={d.hm.spent ? number(d.hm.spent) : undefined} bars={d.trend.map((t) => t.spent)}
             sub={d.hm.spent ? <>הוצאות {money(d.hm.spent)}</> : 'אין נתונים עדיין'} />}
           {canSee('business') && <FolderCard to="/business" title="עסקים" icon={Briefcase} tone={TONE.business} value={d.bizFlow.length ? number(d.bizProfit) : undefined} bars={d.biz[0]?.s.series.map((_, i) => d.biz.reduce((t, x) => t + x.mine[i], 0)) ?? []}
-            sub={d.bizFlow.length ? <>הרווח שלי {money(d.bizProfit)}</> : 'אין נתונים עדיין'} />}
+            sub={d.bizFlow.length ? <>{d.noPay ? 'הרווח שלי לפני שכר' : 'הרווח שלי'} {money(d.bizProfit)}</> : 'אין נתונים עדיין'} />}
           {canSee('invest') && <FolderCard to="/invest" title="השקעות" icon={Building2} tone={TONE.invest} value={d.pf.props.length ? number(d.pf.collected) : undefined} bars={d.rentBars}
             sub={d.pf.props.length ? <>שכירות {money(d.pf.collected)}</> : 'אין נתונים עדיין'} />}
           {canSee('meta_campaigns') && <FolderCard to="/meta-campaigns" title="קידום ממומן" icon={Megaphone} tone="var(--tone-ads)" sub="הקמפיינים במטא" />}
@@ -85,7 +85,7 @@ export function Overview() {
                 <div className="meta">{monthLong(cur.month)} עד היום</div>
                 <div className={`flow-num ${net(cur)! < 0 ? 'neg' : ''}`}><RollNum key={tab}>{money(net(cur))}</RollNum></div>
                 <div className="flow-stats">
-                  {!oneLine && <><div><span className="meta">{labels[0]}</span><b>{money(cur.a)}</b></div><div><span className="meta">{labels[1]}</span><b>{money(cur.b ?? 0)}</b></div></>}
+                  {!oneLine && <><div><span className="meta">{labels[0]}{tab === 'business' && ' כולל מע״מ'}</span><b>{money(tab === 'business' ? withVat(cur.a, cur.month) : cur.a)}</b>{tab === 'business' && <span className="meta">לא כולל מע״מ: <bdi>{money(cur.a)}</bdi></span>}</div><div><span className="meta">{labels[1]}</span><b>{money(cur.b ?? 0)}</b></div></>}
                   {prev && <div><span className="meta">{monthLong(prev.month)}</span><b className={net(prev)! < 0 ? 'neg' : ''}><bdi>{money(net(prev))}</bdi></b></div>}
                 </div>
                 {tab === 'business' && d.noPay && <p className="meta">לפני שכר עובדים, עוד לא התקבל מ־Buyz</p>}
