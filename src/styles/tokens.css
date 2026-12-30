@@ -1,13 +1,14 @@
 /* Gurzad v3 — design tokens. Palette swap = edit this file only.
    Source: docs/v3/DESIGN-SYSTEM.md */
 :root {
-  /* Gurzad v3.3 — slate and pale-lime gradients on light grey, black type, frosted glass on floating layers.
+  /* Gurzad v4: pale slate-blue melting into mint white, navy type, frosted cards.
+     The wash stays light on purpose: dark type on a mid slate was hard to read (avihu, 2026-12-30).
      Each area and each task category has its own colour so the eye can sort a board at a glance. */
   --lime: #EEF27A;
   --lime-soft: #F6F8B4;
-  --on-lime: #17181A;
-  --chrome: #17181A;
-  --on-chrome: #F5F5F6;
+  --on-lime: #12283A;
+  --chrome: #12283A;
+  --on-chrome: #F4F9FA;
   --slate: #5F8A99;
   --slate-soft: #A9C0C6;
   --cobalt: #3340D6;
@@ -17,36 +18,39 @@
   --g-pink: #8B7FE8;
 
   /* Semantic */
-  --bg: #ECEDEF;
-  --bg-wash: linear-gradient(180deg, #C5D5DB 0, #DDE5E8 220px, #ECEDEF 520px);
-  --surface: #F8F8F9;
-  --surface-2: #F0F0F2;
-  --surface-3: #E3E4E7;
+  --bg: #F1F8F6;
+  --bg-wash: linear-gradient(180deg, #C9DCE4 0, #D6E7E9 220px, #E6F3EF 520px, #F1F8F6 900px);
+  --surface: #FCFEFE;
+  --surface-2: #EFF5F6;
+  --surface-3: #DFE9EC;
   --card-edge: rgb(255 255 255 / .9);
-  --line: #DCDDE0;
-  --line-strong: #C4C6CB;
-  --ink: #17181A;
-  --ink-2: #53555B;
-  --ink-3: #62646B; /* ≥ 5:1 on --surface-2 (was #74767D, 4.27:1) */
-  --accent: #17181A;
+  --card-bg: rgb(255 255 255 / .66); /* frosted: the wash shows through */
+  --paper: #FFFFFF;
+  --line: #D8E3E7;
+  --line-strong: #B7C7CE;
+  --ink: #12283A;
+  --ink-2: #3A5162;
+  --ink-3: #4F6473; /* 5.5:1 on --surface-2 */
+  --accent: #12283A;
   --on-accent: #FFFFFF;
-  --link: #17181A;
-  --focus: #17181A;
+  --link: #12283A;
+  --focus: #12283A;
   --pos: #166E4E;
   --pos-bg: #DDF1E6;
   --warn: #9A5B00;
   --warn-bg: #FBEBCB;
   --neg: #BD2418;
   --neg-bg: #FBE3E0;
-  --chart-1: #17181A;
-  --chart-2: #5F8A99;
-  --chart-3: #C4C6CB;
-  --hatch: #C4C6CB;
+  --chart-1: #12283A;
+  --chart-2: #6F93A2;
+  --chart-3: #B7C7CE;
+  --hatch: #9DB5BF;
 
   /* Area tones */
   --tone-home: #18766A;
   --tone-business: #3340D6;
   --tone-invest: #7A5AE0;
+  --tone-ads: #B83A72;
 
   /* Task categories */
   --cat-home: #2F9E8F;
@@ -60,11 +64,13 @@
   --cat-google: #4C8DF6;
 
   /* Gradients (reference: slate sky melting into pale lime) */
-  --hero-grad: linear-gradient(180deg, #5F8A99 0%, #8FB0A9 30%, #C9D88F 58%, #EEF27A 100%);
+  --hero-grad: linear-gradient(170deg, #BFD6DF 0%, #D3E7E4 45%, #EEF3B8 100%);
   --hero-grad-lime: linear-gradient(165deg, #F4F78A 0%, #EEF28C 45%, #FAFBD9 100%);
-  --hero-grad-slate: linear-gradient(180deg, #557F8F 0%, #7FA2AD 55%, #A9C0C6 100%);
-  --hero-grad-violet: linear-gradient(165deg, #6F6BD8 0%, #9C97EA 55%, #CFCBF6 100%);
-  --hero-ink: #17181A;
+  --hero-grad-slate: linear-gradient(180deg, #26435A 0%, #4A6E82 100%);
+  --hero-grad-violet: linear-gradient(165deg, #524DBE 0%, #7A74D8 100%);
+  --hero-grad-pink: linear-gradient(170deg, #F0CFDD 0%, #F6E3E4 55%, #FAF4DD 100%);
+  --hero-grad-orange: linear-gradient(170deg, #F6DDB4 0%, #FAEBCF 55%, #FBF7E4 100%);
+  --hero-ink: #12283A;
   --meter-grad: linear-gradient(90deg, #EEF27A, #58B368 50%, #3340D6);
 
   /* Liquid glass (floating layers only) */
@@ -93,7 +99,7 @@
   --r-sm: 14px; --r-md: 20px; --r-lg: 28px; --r-xl: 34px; --r-pill: 999px;
 
   /* Elevation */
-  --shadow-1: 0 1px 1px rgb(0 0 0 / .03), 0 10px 24px -18px rgb(0 0 0 / .18);
+  --shadow-1: 0 1px 1px rgb(18 40 58 / .03), 0 12px 28px -20px rgb(18 40 58 / .22);
   --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / .22), 0 2px 6px rgb(0 0 0 / .05);
 
   /* Motion */
@@ -119,30 +125,30 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #101113; --bg-wash: linear-gradient(180deg, #1D2A30 0, #14181A 240px, #101113 520px);
-    --surface: #1B1C1F; --surface-2: #232428; --surface-3: #2D2E33; --card-edge: rgb(255 255 255 / .06);
-    --line: #2C2D32; --line-strong: #3D3E45;
-    --ink: #F3F3F4; --ink-2: #B7B8BE; --ink-3: #909198;
-    --accent: #F3F3F4; --on-accent: #101113; --link: #F3F3F4; --focus: var(--lime); --chrome: #2A2B30;
+    --bg: #0D151B; --bg-wash: linear-gradient(180deg, #1C2F3B 0, #14212A 260px, #0D151B 620px);
+    --surface: #17232B; --surface-2: #1F2D36; --surface-3: #2A3A45; --card-bg: rgb(28 43 53 / .72); --paper: #243540; --tone-ads: #F08DB6; --card-edge: rgb(255 255 255 / .06);
+    --line: #283841; --line-strong: #3C4F5B;
+    --ink: #EFF5F7; --ink-2: #B4C4CC; --ink-3: #93A6B0;
+    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45;
     --pos: #7FD6AE; --pos-bg: #15322A; --warn: #F2C063; --warn-bg: #3A2C12; --neg: #F58C80; --neg-bg: #3D1A16;
-    --chart-1: #F3F3F4; --chart-2: #8FB0BD; --chart-3: #3D3E45; --hatch: #4A4B52;
+    --chart-1: #EFF5F7; --chart-2: #8FB0BD; --chart-3: #3C4F5B; --hatch: #567080;
     --tone-home: #6FD0BF; --tone-business: #8E97FF; --tone-invest: #B4A2FF; --cobalt: #8E97FF;
-    --glass-bg: rgb(34 36 40 / .6); --glass-edge: rgb(255 255 255 / .12);
+    --glass-bg: rgb(28 43 53 / .66); --glass-edge: rgb(255 255 255 / .12);
     --glass-shine: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 rgb(0 0 0 / .3);
     --shadow-1: 0 1px 2px rgb(0 0 0 / .3); --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / .6);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-    --bg: #101113; --bg-wash: linear-gradient(180deg, #1D2A30 0, #14181A 240px, #101113 520px);
-    --surface: #1B1C1F; --surface-2: #232428; --surface-3: #2D2E33; --card-edge: rgb(255 255 255 / .06);
-    --line: #2C2D32; --line-strong: #3D3E45;
-    --ink: #F3F3F4; --ink-2: #B7B8BE; --ink-3: #909198;
-    --accent: #F3F3F4; --on-accent: #101113; --link: #F3F3F4; --focus: var(--lime); --chrome: #2A2B30;
+    --bg: #0D151B; --bg-wash: linear-gradient(180deg, #1C2F3B 0, #14212A 260px, #0D151B 620px);
+    --surface: #17232B; --surface-2: #1F2D36; --surface-3: #2A3A45; --card-bg: rgb(28 43 53 / .72); --paper: #243540; --tone-ads: #F08DB6; --card-edge: rgb(255 255 255 / .06);
+    --line: #283841; --line-strong: #3C4F5B;
+    --ink: #EFF5F7; --ink-2: #B4C4CC; --ink-3: #93A6B0;
+    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45;
     --pos: #7FD6AE; --pos-bg: #15322A; --warn: #F2C063; --warn-bg: #3A2C12; --neg: #F58C80; --neg-bg: #3D1A16;
-    --chart-1: #F3F3F4; --chart-2: #8FB0BD; --chart-3: #3D3E45; --hatch: #4A4B52;
+    --chart-1: #EFF5F7; --chart-2: #8FB0BD; --chart-3: #3C4F5B; --hatch: #567080;
     --tone-home: #6FD0BF; --tone-business: #8E97FF; --tone-invest: #B4A2FF; --cobalt: #8E97FF;
-    --glass-bg: rgb(34 36 40 / .6); --glass-edge: rgb(255 255 255 / .12);
+    --glass-bg: rgb(28 43 53 / .66); --glass-edge: rgb(255 255 255 / .12);
     --glass-shine: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 rgb(0 0 0 / .3);
     --shadow-1: 0 1px 2px rgb(0 0 0 / .3); --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / .6);
     color-scheme: dark;

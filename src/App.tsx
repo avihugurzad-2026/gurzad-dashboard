@@ -60,7 +60,7 @@ function Gate() {
         <Route index element={<Overview />} />
         <Route path="home/:tab?" element={<HomeArea />} />
         <Route path="business/ospa" element={<OspaPage />} />
-        <Route path="business/:bizId/meta-campaigns" element={<MetaCampaignsPage />} />
+        <Route path="business/:bizId/meta-campaigns" element={<Navigate to="/meta-campaigns" replace />} />
         <Route path="meta-campaigns" element={<MetaCampaignsPage />} />
         <Route path="business/:bizId?/:tab?" element={<BusinessArea />} />
         <Route path="invest" element={<InvestArea />} />

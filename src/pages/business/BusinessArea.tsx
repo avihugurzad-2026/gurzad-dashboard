@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowUpDown, Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Megaphone, Pencil, Percent, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
-import { isAdigitalBusiness } from './MetaCampaignsPage';
+import { ArrowUpDown, Award, Banknote, Briefcase, CircleAlert, FileText, LayoutGrid, ListChecks, Pencil, Percent, Plus, Receipt, TrendingUp, Users, Wallet } from 'lucide-react';
 import { RevenueView } from './IntegrationsPanel';
 import { TeamView } from './TeamView';
 import { BizOrderSheet } from './BizOrder';
 import { moneyOf, staffPay, useBizOps, useBizRevenue, useBizRevenueState } from '../../lib/bizRevenue';
 import type { Rec } from '../../data/types';
 import type { OpsSnapshot } from '../../../shared/integrations';
-import { canSee, getAccess, useCollection, useDerived, store } from '../../data/store';
+import { getAccess, useCollection, useDerived, store } from '../../data/store';
 import { bizSummaries, gross, invoiceState, needsAllocation, vatRate, type Royalty } from '../../data/derive';
 import { daysUntil, money, percent, shortDate } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
 import { AddButton, useCrud } from '../../ui/crud';
-import { BarChart } from '../../ui/charts';
+import { BandChart, BandLegend } from '../../ui/charts';
 import { Badge, Card, CardHead, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, TabBody, spring } from '../../ui/kit';
 import { RecordList, TaskList } from '../../ui/lists';
 
@@ -30,10 +29,8 @@ const TABS = [
 type Tab = (typeof TABS)[number]['value'];
 
 /** The tabs a business can show (the owner hides some in Settings → העסקים שלי). */
-export function bizTabs(isAgency: boolean) {
-  const tabs: { value: string; label: string; icon: typeof LayoutGrid }[] = [...TABS];
-  if (isAgency) tabs.splice(4, 0, { value: 'meta-campaigns', label: 'ניהול קמפיינים במטא', icon: Megaphone });
-  return tabs;
+export function bizTabs(): { value: string; label: string; icon: typeof LayoutGrid }[] {
+  return [...TABS];
 }
 
 /** A Buyz branch of O-SPA: linked by slug, or by its name before the database is connected. */
@@ -57,20 +54,14 @@ export function BusinessArea() {
     </>
   );
 
-  const isAgency = isAdigitalBusiness(biz) && canSee('meta_campaigns');
   const hidden: string[] = Array.isArray(biz.hidden_tabs) ? biz.hidden_tabs : [];
-  const tabsForBiz = bizTabs(isAgency).filter((t) => t.value === 'overview' || !hidden.includes(t.value));
+  const tabsForBiz = bizTabs().filter((t) => t.value === 'overview' || !hidden.includes(t.value));
   const View = hidden.includes(tab) ? BizOverview : ({ overview: BizOverview, team: TeamView, invoices: Invoices, clients: Clients, expenses: Expenses, tasks: BizTasks }[tab as Tab] ?? BizOverview);
 
   return (
     <>
       <PageHead tag="ניהול עסקים" tone={TONE} title={biz.name} sub={<>{biz.kind}{biz.owner_pct != null && biz.owner_pct < 100 ? ` · החלק שלי ${biz.owner_pct}%` : ''}</>}>
         {isOspa(biz) && <button className="btn btn-primary" onClick={() => nav('/business/ospa')}><LayoutGrid size={15} />דשבורד O-SPA</button>}
-        {isAgency && !hidden.includes('meta-campaigns') && (
-          <button className="btn btn-primary" onClick={() => nav(`/business/${biz.id}/meta-campaigns`)}>
-            <Megaphone size={15} />ניהול קמפיינים במטא
-          </button>
-        )}
         <button className="btn btn-ghost" onClick={() => bizCrud.openEdit(biz)}><Pencil size={15} />פרטי העסק</button>
       </PageHead>
 
@@ -89,7 +80,7 @@ export function BusinessArea() {
         {businesses.length > 1 && getAccess().role !== 'viewer' && <button className="chip" onClick={() => setOrdering(true)} style={{ borderStyle: 'dashed' }}><ArrowUpDown size={14} />שינוי סדר</button>}
       </div>
 
-      <div className="subnav"><PillTabs id="biz" items={tabsForBiz} value={tab as any} onChange={(v) => nav(v === 'meta-campaigns' ? `/business/${biz.id}/meta-campaigns` : `/business/${biz.id}${v === 'overview' ? '' : '/' + v}`)} /></div>
+      <div className="subnav"><PillTabs id="biz" items={tabsForBiz} value={tab as any} onChange={(v) => nav(`/business/${biz.id}${v === 'overview' ? '' : '/' + v}`)} /></div>
       <TabBody id={biz.id + tab}><View biz={biz} /></TabBody>
       <BizOrderSheet open={ordering} onClose={() => setOrdering(false)} />
       {bizCrud.sheet}
@@ -161,7 +152,7 @@ function BizOverview({ biz }: { biz: Rec }) {
 
       <Card className="lg-8 md-12">
         <CardHead title="הכנסות מול הוצאות" sub="6 חודשים · לפני מע״מ" />
-        {hasData ? <BarChart data={s.series.map((m) => ({ month: m.month, a: m.income * k, b: m.expense * k }))} aLabel="הכנסות" bLabel="הוצאות" height={230} width={820} /> : <Empty icon={TrendingUp} title="אין נתונים עדיין" text="הוסף חשבוניות והוצאות, או חבר את מערכת החשבוניות." />}
+        {hasData ? <><BandLegend a="הכנסות" b="הוצאות" /><BandChart data={s.series.filter((_, i) => s.series.slice(0, i + 1).some((m) => m.income || m.expense)).map((m) => ({ month: m.month, a: m.income * k, b: m.expense * k }))} aLabel="הכנסות" bLabel="הוצאות" netLabel="רווח" height={240} /></> : <Empty icon={TrendingUp} title="אין נתונים עדיין" text="הוסף חשבוניות והוצאות, או חבר את מערכת החשבוניות." />}
       </Card>
 
       <Card className="flush lg-4 md-12">
