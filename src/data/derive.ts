@@ -10,6 +10,8 @@ export function param(key: string, date = today()): number | undefined {
   return rows[0]?.value;
 }
 export const vatRate = (date?: string) => param('vat_rate', date) ?? 0;
+/** A month's amount before VAT, with the VAT rate of that month added. */
+export const withVat = (net: number, month: string) => net * (1 + vatRate(month + '-01'));
 export const gross = (inv: Rec) => Math.round((inv.amount_net || 0) * (1 + vatRate(inv.issue_date)));
 export const needsAllocation = (inv: Rec) => {
   const t = param('allocation_threshold', inv.issue_date);

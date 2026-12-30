@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, Banknote, Briefcase, Building2, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, ListChecks, PiggyBank, Receipt, ShoppingBasket, Target, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import type { Alert, Upcoming, Royalty, bizSummaries, homeMonth, portfolio } from '../data/derive';
+import { withVat } from '../data/derive';
 import { canSee, store, useCollection } from '../data/store';
 import { daysUntil, money, monthLong, percent, relDay, thisMonth } from '../lib/format';
 import { useHomeCards } from '../lib/homeCards';
@@ -95,10 +96,10 @@ export function HomeCards(d: Data) {
         </ListCard>);
     } },
     { key: 'biz-profit', label: 'הרווח שלי לפי עסק', icon: Briefcase, group: 'עסקים', area: 'business', render: () => (
-      <ListCard title="הרווח שלי לפי עסק" sub={`${monthLong(thisMonth())} עד היום · לפני מע״מ`} link={more('/business', 'לעסקים')} empty={<Empty icon={Briefcase} title="אין נתונים עדיין" />}>
+      <ListCard title="הרווח שלי לפי עסק" sub={`${monthLong(thisMonth())} עד היום · הרווח לפני מע״מ`} link={more('/business', 'לעסקים')} empty={<Empty icon={Briefcase} title="אין נתונים עדיין" />}>
         {d.biz.slice(0, 4).map(({ b, s, mine }) => {
           const has = s.series.some((m) => m.income || m.expense), v = mine[mine.length - 1] ?? 0;
-          return <Row key={b.id} to={`/business/${b.id}`} icon={Briefcase} color="var(--tone-business)" title={b.name} meta={has ? `הכנסות העסק ${money(s.cur.income)}` : 'אין נתונים עדיין'} amount={has ? <span className={v < 0 ? 'neg' : ''}>{money(v)}</span> : undefined} />;
+          return <Row key={b.id} to={`/business/${b.id}`} icon={Briefcase} color="var(--tone-business)" title={b.name} meta={has ? <>הכנסות העסק <bdi>{money(withVat(s.cur.income, s.cur.month))}</bdi> כולל מע״מ · <bdi>{money(s.cur.income)}</bdi> לא כולל</> : 'אין נתונים עדיין'} amount={has ? <span className={v < 0 ? 'neg' : ''}>{money(v)}</span> : undefined} />;
         })}
       </ListCard>) },
     { key: 'debts', label: 'לקוחות חייבים', icon: Banknote, group: 'עסקים', area: 'business', render: () => (

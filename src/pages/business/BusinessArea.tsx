@@ -9,7 +9,7 @@ import { moneyOf, staffPay, useBizOps, useBizRevenue, useBizRevenueState } from 
 import type { Rec } from '../../data/types';
 import type { OpsSnapshot } from '../../../shared/integrations';
 import { getAccess, useCollection, useDerived, store } from '../../data/store';
-import { bizSummaries, gross, invoiceState, needsAllocation, vatRate, type Royalty } from '../../data/derive';
+import { bizSummaries, gross, invoiceState, needsAllocation, vatRate, withVat, type Royalty } from '../../data/derive';
 import { daysUntil, money, percent, shortDate } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
 import { AddButton, useCrud } from '../../ui/crud';
@@ -142,7 +142,7 @@ function BizOverview({ biz }: { biz: Rec }) {
           <PillTabs id="basis" items={[{ value: 'all', label: '100% מהעסק' }, { value: 'mine', label: `החלק שלי (${biz.owner_pct}%)` }]} value={mine ? 'mine' : 'all'} onChange={(v) => setMine(v === 'mine')} />
         </div>
       )}
-      <Card className="lg-3 md-6 sm-6"><Kpi label="הכנסות החודש" icon={TrendingUp} tone={TONE} value={hasData ? money(s.cur.income * k) : 'אין נתונים עדיין'} delta={d(s.cur.income, s.prev.income)} foot={src ? `לפני מע״מ · כולל ${src}` : 'לפני מע״מ'} /></Card>
+      <Card className="lg-3 md-6 sm-6"><Kpi label="הכנסות החודש, כולל מע״מ" icon={TrendingUp} tone={TONE} value={hasData ? money(withVat(s.cur.income * k, s.cur.month)) : 'אין נתונים עדיין'} delta={d(s.cur.income, s.prev.income)} foot={hasData ? <span>לא כולל מע״מ: <bdi>{money(s.cur.income * k)}</bdi>{src ? ` · מ־${src}` : ''}</span> : undefined} /></Card>
       <Card className="lg-3 md-6 sm-6"><Kpi label="הוצאות החודש" icon={Receipt} tone={TONE} value={hasData && !(ops && noExpenses(ops) && !s.cur.expense) ? money(s.cur.expense * k) : 'אין נתונים עדיין'} delta={d(s.cur.expense, s.prev.expense)} invert foot={ops ? expenseNote : 'לפני מע״מ'} /></Card>
       <Card className="lg-3 md-6 sm-6"><Kpi label="רווח החודש" icon={Wallet} tone={TONE} value={hasData ? <span className={s.cur.profit < 0 ? 'neg' : ''}>{money(mine ? myProfit.slice(-1)[0]! : s.cur.profit)}</span> : 'אין נתונים עדיין'} delta={d(s.cur.profit, s.prev.profit)} foot={ops && !pay ? 'לפני שכר עובדים והוצאות שלא התקבלו' : direct ? `כולל ${money(direct)} תמלוגים` : s.cur.income ? `שולי רווח ${percent(s.cur.profit / s.cur.income)}` : undefined} /></Card>
       <Card className="lg-3 md-6 sm-6" to={`/business/${biz.id}/invoices`}><Kpi label="לקוחות חייבים" icon={Banknote} tone={TONE} value={money(s.receivable)} foot={s.overdue.length ? <span className="neg">{money(s.overdueTotal)} באיחור</span> : 'כולל מע״מ · אין איחורים'} /></Card>

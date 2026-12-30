@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Building2, CalendarDays, ChevronLeft, Home, Megaphone, TrendingUp } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, sum, upcoming, vatRate } from '../data/derive';
+import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, sum, upcoming, vatRate, withVat } from '../data/derive';
 import { moneyOf, opsOf, staffPay, useBizRevenueState } from '../lib/bizRevenue';
 import { canSee, store, useCollection, useDerived } from '../data/store';
 import { greeting, money, monthLong, monthsBack, number, relDay, shortDate } from '../lib/format';
@@ -85,7 +85,7 @@ export function Overview() {
                 <div className="meta">{monthLong(cur.month)} עד היום</div>
                 <div className={`flow-num ${net(cur)! < 0 ? 'neg' : ''}`}><RollNum key={tab}>{money(net(cur))}</RollNum></div>
                 <div className="flow-stats">
-                  {!oneLine && <><div><span className="meta">{labels[0]}</span><b>{money(cur.a)}</b></div><div><span className="meta">{labels[1]}</span><b>{money(cur.b ?? 0)}</b></div></>}
+                  {!oneLine && <><div><span className="meta">{labels[0]}{tab === 'business' && ' כולל מע״מ'}</span><b>{money(tab === 'business' ? withVat(cur.a, cur.month) : cur.a)}</b>{tab === 'business' && <span className="meta">לא כולל מע״מ: <bdi>{money(cur.a)}</bdi></span>}</div><div><span className="meta">{labels[1]}</span><b>{money(cur.b ?? 0)}</b></div></>}
                   {prev && <div><span className="meta">{monthLong(prev.month)}</span><b className={net(prev)! < 0 ? 'neg' : ''}><bdi>{money(net(prev))}</bdi></b></div>}
                 </div>
                 {tab === 'business' && d.noPay && <p className="meta">לפני שכר עובדים, עוד לא התקבל מ־Buyz</p>}
