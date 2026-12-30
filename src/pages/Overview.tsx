@@ -1,26 +1,25 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Briefcase, Building2, CalendarDays, ChevronLeft, CircleAlert, CircleCheck, Home, Megaphone, Receipt, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Briefcase, Building2, CalendarDays, ChevronLeft, Home, Megaphone, TrendingUp } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { alerts, bizSummaries, homeMonth, homeTrend, portfolio, sum, upcoming, vatRate } from '../data/derive';
 import { moneyOf, opsOf, staffPay, useBizRevenueState } from '../lib/bizRevenue';
 import { canSee, store, useCollection, useDerived } from '../data/store';
-import { greeting, money, monthLong, monthsBack, number, percent, relDay, shortDate, thisMonth } from '../lib/format';
+import { greeting, money, monthLong, monthsBack, number, relDay, shortDate } from '../lib/format';
 import { usePrefs } from '../lib/prefs';
 import { Card, CardHead, Empty, PageHead, PillTabs, Stagger } from '../ui/kit';
-import { BandChart, BandLegend, Gauge, PairBars, RollNum, type BandPoint } from '../ui/charts';
+import { BandChart, BandLegend, RollNum, type BandPoint } from '../ui/charts';
 import { FolderCard } from '../ui/FolderCard';
+import { HomeCards } from './HomeCards';
 import { HomeSchedule } from './Planner';
 
 const TONE = { home: 'var(--tone-home)', business: 'var(--tone-business)', invest: 'var(--tone-invest)' } as const;
-const AREA_LABEL = { home: 'בית', business: 'עסקים', invest: 'השקעות' } as const;
 
 /** Months before the first real number are not zeros, they are missing: leave them out. */
 const fromFirst = (xs: BandPoint[]) => { const i = xs.findIndex((x) => x.a || x.b); return i < 0 ? [] : xs.slice(i); };
 
 export function Overview() {
   const { user } = useAuth();
-  const nav = useNavigate();
   const prefs = usePrefs();
   const businesses = useCollection('businesses');
   const rev = useBizRevenueState();
@@ -47,7 +46,6 @@ export function Overview() {
       spentBy: [...spentBy].map(([label, value]) => ({ label, value })).sort((x, y) => y.value - x.value), list: alerts(), up: upcoming(14) };
   }, [businesses, prefs.hide, rev]);
 
-  const shown = d.list.slice(0, 4);
   const urgent = d.list.filter((a) => a.level === 'danger').length;
 
   const flows = [
@@ -60,13 +58,6 @@ export function Overview() {
   const cur = series[series.length - 1], prev = series[series.length - 2];
   const net = (m?: BandPoint) => (m ? (oneLine ? m.a : m.a - (m.b ?? 0)) : null);
   const labels = tab === 'home' ? (oneLine ? ['הוצאות', undefined] as const : ['נכנס', 'יצא'] as const) : ['הכנסות', 'הוצאות'] as const;
-
-  const budget = d.hm.byCat.filter((c) => c.budget > 0).slice(0, 5);
-  const over = budget.filter((c) => c.spent > c.budget);
-  const roy = canSee('business') ? d.royalty : null;
-  const royNow = roy?.months[roy.months.length - 1];
-  const rentGauge = !royNow && canSee('invest') && d.pf.expected > 0;
-  const third = (roy || rentGauge) && canSee('home') ? 'lg-4' : (roy || rentGauge) || canSee('home') ? 'lg-6' : 'lg-12';
 
   return (
     <>
@@ -108,51 +99,8 @@ export function Overview() {
           )}
         </Card>}
 
-        {/* Attention */}
-        <Card className={`flush ${third} md-12`}>
-          <div className="card-head" style={{ padding: '20px 20px 0', marginBottom: 8 }}>
-            <div><h2>דורש תשומת לב</h2><div className="sub">לפי דחיפות</div></div>
-            {d.list.length > shown.length && <Link className="card-link" to="/notifications">עוד {d.list.length - shown.length}<ChevronLeft size={14} /></Link>}
-          </div>
-          {shown.length === 0 ? <Empty icon={CircleCheck} title="הכול תקין" text="אין תשלומים באיחור, חוזים שמסתיימים או משימות תקועות." /> : (
-            <div className="list">
-              {shown.map((a) => (
-                <button key={a.id} className="li clickable" style={{ width: '100%', textAlign: 'start' }} onClick={() => nav(a.to)}>
-                  <span className="li-icon" style={{ color: a.level === 'danger' ? 'var(--neg)' : 'var(--warn)', background: a.level === 'danger' ? 'var(--neg-bg)' : 'var(--warn-bg)' }}>
-                    {a.level === 'danger' ? <CircleAlert size={18} /> : <AlertTriangle size={18} />}
-                  </span>
-                  <span className="li-main">
-                    <span className="li-title" style={{ display: 'block' }}>{a.title}</span>
-                    <span className="li-meta">{a.detail} · {AREA_LABEL[a.area]}</span>
-                  </span>
-                  <span className="li-end"><ChevronLeft size={16} className="muted" /></span>
-                </button>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        {roy && royNow && <Card className={`${third} md-6 col`} to={`/business/${roy.from.id}`}>
-          <CardHead title={<>מחזור {roy.from.name}</>} sub={`מול ${money(roy.over)}, הסף לתמלוגים · כולל מע״מ`} />
-          <Gauge value={royNow.turnover} max={roy.over} label={`מחזור החודש מול הסף לתמלוגים`}><b>{money(royNow.turnover)}</b></Gauge>
-          <p className="muted center">{royNow.turnover > roy.over ? `הסף עבר. תמלוגים עד עכשיו ${money(royNow.amount)}` : `חסרים ${money(roy.over - royNow.turnover)} עד הסף`}</p>
-        </Card>}
-        {rentGauge && <Card className={`${third} md-6 col`} to="/invest">
-          <CardHead title="שכירות החודש" sub={`מתוך ${money(d.pf.expected)} · תפוסה ${percent(d.pf.occupancy)}`} />
-          <Gauge value={d.pf.collected} max={d.pf.expected} label="שכירות שנגבתה מתוך הצפוי"><b>{money(d.pf.collected)}</b></Gauge>
-          <p className="muted center">{d.pf.collected >= d.pf.expected ? 'הכול נגבה' : `חסרים ${money(d.pf.expected - d.pf.collected)}`}</p>
-        </Card>}
-
-        {canSee('home') && <Card className={`${third} md-6 col`}>
-          <CardHead title="הוצאות הבית" sub={budget.length ? 'בפועל מול תקציב' : monthLong(thisMonth())}><Link className="card-link" to="/home/budget">לתקציב<ChevronLeft size={14} /></Link></CardHead>
-          {budget.length ? <>
-            <PairBars rows={budget.map((c) => ({ label: c.category, value: c.spent, target: c.budget }))} />
-            <p className={over.length ? 'neg' : 'muted'}>{over.length ? over.slice(0, 2).map((c) => `${c.category}: ${money(c.spent - c.budget)} מעל התקציב`).join(' · ') : `נשארו ${money(d.hm.budget - d.hm.spent)} מהתקציב`}</p>
-          </> : d.spentBy.length ? <>
-            <PairBars rows={d.spentBy.slice(0, 5)} />
-            <p className="muted">עוד לא הוגדר תקציב</p>
-          </> : <Empty icon={Receipt} title="אין נתונים עדיין" text="עוד לא נרשמו הוצאות החודש." />}
-        </Card>}
+        {/* Three cards, each can be swapped: long press on a phone, right click with a mouse */}
+        <HomeCards list={d.list} hm={d.hm} spentBy={d.spentBy} biz={d.biz} pf={d.pf} up={d.up} royalty={d.royalty} />
 
         {/* Today's agenda and this week, straight from the planner */}
         <HomeSchedule />

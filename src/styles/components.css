@@ -729,3 +729,21 @@ a.li:active, button.li:active { transform: scale(.985); }
 .pairs-labels span { white-space: normal; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-inline: 2px; }
 /* tablets with a side rail: only the current area keeps its label, so seven areas fit */
 @media (min-width: 768px) and (max-width: 1023px) { .topbar .pill:not([aria-current="page"]) span:not(.pill-bg) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* overview cards that can be swapped (SwapMenu) */
+.swap { display: flex; min-width: 0; -webkit-touch-callout: none; transition: transform .45s var(--ease-out); }
+.swap > .card { flex: 1; width: 100%; }
+.swap a { -webkit-touch-callout: none; }
+@media (pointer: coarse) { .swap { -webkit-user-select: none; user-select: none; } .swap.held { transform: scale(.975); } }
+.swap-menu { position: fixed; z-index: 70; width: 268px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 8px; border-radius: 22px; background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--shadow-pop); animation: menu-in .14s var(--ease-out); transform-origin: top right; }
+@keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
+.swap-group { font-size: 12px; color: var(--ink-3); padding: 8px 10px 3px; }
+.swap-item { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 10px; border-radius: 13px; font-size: 14px; text-align: start; color: var(--ink); }
+.swap-item span { flex: 1; min-width: 0; }
+.swap-item svg { flex-shrink: 0; color: var(--ink-2); }
+.swap-item small { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+.swap-item[aria-checked="true"] { background: var(--surface-3); font-weight: 500; }
+.swap-item.reset { margin-top: 6px; color: var(--ink-2); font-size: 13px; }
+@media (hover: hover) and (pointer: fine) { .swap-item:hover { background: var(--surface-2); } .swap-item[aria-checked="true"]:hover { background: var(--surface-3); } }
+.sheet .swap-item { min-height: 50px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .swap-menu { animation: none; } .swap.held { transform: none; } }
