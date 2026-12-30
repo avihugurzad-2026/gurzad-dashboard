@@ -5,7 +5,6 @@ import { store, useCollection } from '../../data/store';
 import { Card, CardHead, Stagger, Toggle, spring } from '../../ui/kit';
 import type { Rec } from '../../data/types';
 import { bizTabs } from './BusinessArea';
-import { isAdigitalBusiness } from './MetaCampaignsPage';
 
 /** Settings → per business: my ownership share and which tabs it shows (keys: SystemConnections). */
 export function BizSettings() {
@@ -108,7 +107,7 @@ function RoyaltySettings({ biz, businesses }: { biz: Rec; businesses: Rec[] }) {
 
 function TabsCard({ biz }: { biz: Rec }) {
   const hidden: string[] = Array.isArray(biz.hidden_tabs) ? biz.hidden_tabs : [];
-  const tabs = bizTabs(isAdigitalBusiness(biz)).filter((t) => t.value !== 'overview');
+  const tabs = bizTabs().filter((t) => t.value !== 'overview');
   const set = (value: string, on: boolean) =>
     store.update('businesses', biz.id, { hidden_tabs: on ? hidden.filter((x) => x !== value) : [...new Set([...hidden, value])] });
   return (

@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Building2, Briefcase, Eye, EyeOff, Home, LayoutGrid, LogOut, MessageCircle, Moon, MoreHorizontal, Plus, Activity, Settings, ShoppingBasket, Sun, Receipt, ListChecks, AlertTriangle, CircleAlert, ChevronLeft, X, CalendarDays, Megaphone, Users, Lock } from 'lucide-react';
+import { Bell, Building2, Briefcase, Eye, EyeOff, Home, LayoutGrid, LogOut, MessageCircle, Moon, MoreHorizontal, Plus, Activity, Settings, ShoppingBasket, Sun, Receipt, ListChecks, AlertTriangle, CircleAlert, ChevronLeft, X, CalendarDays, Globe, Megaphone, Users, Lock } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { StepUpHost } from '../ui/StepUp';
 import { loadSecurity, requireStepUp, useSecurity } from '../lib/security';
@@ -22,12 +22,14 @@ const ALL_AREAS = [
   { to: '/home', label: 'בית', icon: Home, area: 'home' },
   { to: '/business', label: 'עסקים', icon: Briefcase, area: 'business' },
   { to: '/invest', label: 'השקעות', icon: Building2, area: 'invest' },
-  { to: '/marketing', label: 'שיווק', icon: Megaphone, desktopOnly: true, area: 'business' },
+  { to: '/meta-campaigns', label: 'קידום ממומן', icon: Megaphone, desktopOnly: true, area: 'meta_campaigns' },
+  { to: '/marketing', label: 'שיווק', icon: Globe, desktopOnly: true, area: 'business' },
   { to: '/planner', label: 'יומן', icon: CalendarDays },
 ];
 const ALL_TOOLS = [
   { to: '/team', label: 'שיתוף ומשתמשים', icon: Users, owner: true },
-  { to: '/marketing', label: 'שיווק · מטא ואתרים', icon: Megaphone, mobileOnly: true, area: 'business' },
+  { to: '/meta-campaigns', label: 'קידום ממומן', icon: Megaphone, mobileOnly: true, area: 'meta_campaigns' },
+  { to: '/marketing', label: 'שיווק · חשיפה ואתרים', icon: Globe, mobileOnly: true, area: 'business' },
   { to: '/notifications', label: 'התראות', icon: Bell },
   { to: '/whatsapp', label: 'צ׳אט סוכן', icon: MessageCircle, area: 'chat' },
   { to: '/status', label: 'סטטוס מערכות', icon: Activity, area: 'status' },
@@ -42,9 +44,7 @@ let TOOLS = ALL_TOOLS;
 const refreshCb = () => refreshStore();
 
 const activeArea = (path: string) =>
-  path.startsWith('/meta-campaigns')
-    ? '/business'
-    : AREAS.slice(1).find((a) => path.startsWith(a.to))?.to ?? (path === '/' ? '/' : '');
+  AREAS.slice(1).find((a) => path.startsWith(a.to))?.to ?? (path === '/' ? '/' : '');
 
 export function AppShell() {
   AREAS = allowed(ALL_AREAS);
@@ -59,6 +59,7 @@ export function AppShell() {
   const toggleHide = () => { if (amountsLocked()) { void requireStepUp('כדי להציג סכומים'); return; } setPrefs({ hide: !prefs.hide }); };
   const hiddenNow = prefs.hide || amountsLocked();
   const cur = activeArea(loc.pathname);
+  const moreOn = cur === '' || AREAS.some((a) => 'desktopOnly' in a && a.to === cur); // pages that live in the "עוד" sheet on a phone
   const [bell, setBell] = useState(false);
   const [more, setMore] = useState(false);
   const [quick, setQuick] = useState(false);
@@ -159,7 +160,7 @@ export function AppShell() {
             <AnimatePresence>
               {bell && (
                 <motion.div role="dialog" aria-label="התראות" className="card flush"
-                  style={{ position: 'absolute', top: 52, insetInlineEnd: 0, width: 'min(380px, calc(100vw - 32px))', boxShadow: 'var(--shadow-pop)', zIndex: 50, transformOrigin: 'top left' }}
+                  style={{ position: 'absolute', top: 52, insetInlineEnd: 0, width: 'min(380px, calc(100vw - 32px))', boxShadow: 'var(--shadow-pop)', zIndex: 50, transformOrigin: 'top left', background: 'var(--surface)' }}
                   initial={{ opacity: 0, scale: 0.96, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }} transition={{ duration: 0.18, ease: easeOut }}>
                   <div className="spread" style={{ padding: '16px 20px 10px' }}><b style={{ fontWeight: 500 }}>דורש תשומת לב</b><span className="meta">{list.length} פריטים</span></div>
                   <div className="list" style={{ maxHeight: 380, overflowY: 'auto' }}>
@@ -228,8 +229,8 @@ export function AppShell() {
             </NavLink>
           );
         })}
-        <button className="tab" onClick={() => setMore(true)} aria-current={cur === '' || cur === '/marketing' ? 'page' : undefined}>
-          {(cur === '' || cur === '/marketing') && <motion.span layoutId="tab-pill" className="tab-bg" transition={spring} />}
+        <button className="tab" onClick={() => setMore(true)} aria-current={moreOn ? 'page' : undefined}>
+          {moreOn && <motion.span layoutId="tab-pill" className="tab-bg" transition={spring} />}
           <MoreHorizontal size={20} /><span>עוד</span>
         </button>
       </nav>

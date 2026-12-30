@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
-  ArrowRight,
   BarChart3,
   Bot,
   Calendar,
@@ -29,11 +27,10 @@ import { api } from '../../lib/api';
 import { DEMO } from '../../lib/config';
 import { usePrefs } from '../../lib/prefs';
 import { shortDate } from '../../lib/format';
-import { useCollection } from '../../data/store';
 import { Badge, Card, CardHead, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, easeOut } from '../../ui/kit';
 import { Sheet, useToast } from '../../ui/overlay';
 
-const TONE = 'var(--tone-business)';
+const TONE = 'var(--tone-ads)';
 
 const RANGES = [
   { value: '1', label: 'אתמול' },
@@ -231,22 +228,9 @@ function loadWithLastKnown<T>(url: string, set: (fn: (s: Swr<T>) => Swr<T>) => v
 export const lastLoadedLabel = (iso?: string) =>
   iso ? new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '';
 
-export function isAdigitalBusiness(b?: { id?: string; name?: string; kind?: string } | null) {
-  if (!b) return false;
-  if (b.id === 'biz-adigital') return true;
-  const blob = `${b.name || ''} ${b.kind || ''}`.toLowerCase();
-  return /אדיג|adigital|a-digital|gurzad|גורזאד|משרד פרסום/.test(blob);
-}
-
 export function MetaCampaignsPage() {
-  const { bizId } = useParams();
   const prefs = usePrefs();
   const toast = useToast();
-  const businesses = useCollection('businesses');
-  const adigital = useMemo(
-    () => businesses.find((b) => (bizId && b.id === bizId) || isAdigitalBusiness(b)) ?? businesses[0],
-    [businesses, bizId],
-  );
 
   const [rangeKey, setRangeKey] = useState<RangeKey>('7');
   const [customSince, setCustomSince] = useState(() => isoAgo(13));
@@ -446,20 +430,15 @@ export function MetaCampaignsPage() {
   return (
     <>
       <PageHead
-        tag={`${adigital?.name || 'אדיג׳יטל'} · ניהול עסקים`}
+        tag="מטא · פייסבוק ואינסטגרם"
         tone={TONE}
-        title="ניהול קמפיינים במטא"
+        title="קידום ממומן"
         sub={
           d?.range
             ? `${shortDate(d.range.since)} עד ${shortDate(d.range.until)} · לחץ על כל לקוח לפירוט יומי מלא של לידים, התכתבויות, חשיפות וביקורי פרופיל`
             : 'סקירת סוכן יומית, בקרת תקציבים ופירוט יומי לכל לקוח'
         }
       >
-        {adigital && (
-          <Link to={`/business/${adigital.id}`} className="btn btn-ghost btn-sm">
-            <ArrowRight size={15} />חזרה ל{adigital.name}
-          </Link>
-        )}
         <button className="btn btn-soft btn-sm" onClick={() => setChatOpen(true)}>
           <Bot size={15} />צ׳אט חי עם הסוכן
         </button>
@@ -672,7 +651,7 @@ export function MetaCampaignsPage() {
                       <span
                         className="li-icon"
                         style={{
-                          color: acc.health === 'alert' ? 'var(--neg)' : acc.health === 'winner' ? 'var(--pos)' : 'var(--tone-business)',
+                          color: acc.health === 'alert' ? 'var(--neg)' : acc.health === 'winner' ? 'var(--pos)' : 'var(--tone-ads)',
                           background: acc.health === 'alert' ? 'var(--neg-bg)' : acc.health === 'winner' ? 'var(--pos-bg)' : 'var(--surface)',
                           alignSelf: 'flex-start',
                           marginTop: 2,

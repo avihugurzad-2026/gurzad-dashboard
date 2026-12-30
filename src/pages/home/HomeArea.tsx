@@ -9,7 +9,7 @@ import { SHOP_DEPTS } from '../../data/schemas';
 import { daysUntil, money, monthLong, relDay, shortDate, thisMonth, today } from '../../lib/format';
 import { usePrefs } from '../../lib/prefs';
 import { AddButton, useCrud } from '../../ui/crud';
-import { BarChart } from '../../ui/charts';
+import { BandChart, BandLegend } from '../../ui/charts';
 import { Badge, Card, CardHead, CheckBox, DotNum, Empty, Kpi, Meter, PageHead, PillTabs, Stagger, TabBody, easeOut } from '../../ui/kit';
 import { QuickAdd, RecordList, TaskList } from '../../ui/lists';
 import { useToast } from '../../ui/overlay';
@@ -72,7 +72,9 @@ function HomeOverview() {
 
       <Card className="lg-7 md-12">
         <CardHead title="הכנסות מול הוצאות" sub="6 חודשים אחרונים"><Link className="card-link" to="/home/budget">לתקציב<ChevronLeft size={14} /></Link></CardHead>
-        <BarChart data={d.trend.map((t) => ({ month: t.month, a: t.income, b: t.spent }))} aLabel="הכנסות" bLabel="הוצאות" />
+        {d.trend.some((t) => t.income || t.spent)
+          ? <><BandLegend a="הכנסות" b="הוצאות" /><BandChart data={d.trend.filter((_, i) => d.trend.slice(0, i + 1).some((t) => t.income || t.spent)).map((t) => ({ month: t.month, a: t.income, b: t.spent }))} aLabel="הכנסות" bLabel="הוצאות" netLabel="נשאר" /></>
+          : <Empty icon={PiggyBank} title="אין נתונים עדיין" text="התרשים יופיע אחרי שיירשמו הכנסות או הוצאות." />}
       </Card>
 
       <Card className="lg-4 md-6">
