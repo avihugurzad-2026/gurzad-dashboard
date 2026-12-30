@@ -86,7 +86,11 @@ export type OpsSnapshot = {
   revenue: Record<string, number>;
   expenses: { byMonth: { month: string; total: number }[]; lines: { label: string; calc: string; amount: number; rate: number; cost?: number }[]; percentCost?: Record<string, number>;
     /** Staff pay per month as Buyz computes it, already inside byMonth. null or missing = not received, so byMonth lacks it. */
-    payroll?: Record<string, number | null> };
+    payroll?: Record<string, number | null>;
+    /** What Buyz answered when this month's staff pay did not come. null = it came. */
+    payrollError?: string | null;
+    /** Months whose total is Buyz's own full list for that month (`monthExpenses`), staff pay included. */
+    full?: Record<string, number> };
   staff: { today: OpsStaff[]; thisMonth: OpsStaff[]; lastMonth: OpsStaff[] };
   bookings: { today: number; upcoming: number; done: number; cancelled: number; noShow: number };
   leads: { source: string; count: number }[];

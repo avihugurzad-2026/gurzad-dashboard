@@ -325,14 +325,14 @@ function Clients({ biz }: { biz: Rec }) {
 const lastMonthOf = (ops: OpsSnapshot) => ops.months[ops.months.length - 1];
 /** Nothing is defined in Buyz for this business: "no data", not an expense of 0. */
 const noExpenses = (ops: OpsSnapshot) => !ops.expenses.lines.length && ops.expenses.byMonth.every((m) => !m.total);
-const CALC: Record<string, string> = { fixed_monthly: 'קבועה', per_participant: 'לפי משתתף', percent: 'אחוז מההכנסות' };
+const CALC: Record<string, string> = { fixed_monthly: 'קבועה', per_participant: 'לפי משתתף', percent: 'אחוז מההכנסות', fixed: 'קבועה', variable: 'משתנה', receipt: 'קבלה' };
 
 /** Every expense Buyz reports for this month, so the total in the overview can be checked line by line. */
 function BuyzExpenses({ ops, manual, onPay }: { ops: OpsSnapshot; manual: Rec[]; onPay: () => void }) {
   const month = lastMonthOf(ops);
   const { amount: pay, from } = staffPay(ops, manual, month);
   const buyzTotal = ops.expenses.byMonth.find((m) => m.month === month)?.total ?? 0;
-  const lines = ops.expenses.lines.filter((l) => l.cost == null || l.cost > 0).sort((a, b) => (b.cost ?? b.amount) - (a.cost ?? a.amount));
+  const lines = ops.expenses.lines.filter((l) => l.cost == null || l.cost !== 0).sort((a, b) => (b.cost ?? b.amount) - (a.cost ?? a.amount));
   return (
     <Card className="flush lg-12">
       <div className="card-head" style={{ padding: '20px 20px 8px', marginBottom: 0 }}>
@@ -342,7 +342,7 @@ function BuyzExpenses({ ops, manual, onPay }: { ops: OpsSnapshot; manual: Rec[];
       <div className="list">
         <div className="li">
           <span className="li-icon"><Users size={18} /></span>
-          <span className="li-main"><span className="li-title" style={{ display: 'block' }}>שכר עובדים</span><span className="li-meta">{from === 'buyz' ? 'מ־Buyz, מתחילת החודש' : from === 'manual' ? 'הוזן ידנית, עד שיגיע מ־Buyz' : 'עוד לא התקבל מ־Buyz, ולא כלול בסכום'}</span></span>
+          <span className="li-main"><span className="li-title" style={{ display: 'block' }}>שכר עובדים</span><span className="li-meta">{from === 'buyz' ? 'מ־Buyz, מתחילת החודש' : from === 'manual' ? 'הוזן ידנית, עד שיגיע מ־Buyz' : <>לא התקבל מ־Buyz, ולא כלול בסכום{ops.expenses.payrollError && <> · תשובת Buyz: <bdi>{ops.expenses.payrollError.replace(/^Buyz: /, '')}</bdi></>}</>}</span></span>
           <span className="li-end">{pay != null && <span className="li-amount">{money(pay)}</span>}{from !== 'buyz' && getAccess().role !== 'viewer' && <button className="btn btn-soft btn-sm" onClick={onPay}>{pay == null ? 'הזנת שכר' : 'עדכון'}</button>}</span>
         </div>
         {!lines.length && <div className="li"><span className="li-icon"><Receipt size={18} /></span><span className="li-main"><span className="li-title" style={{ display: 'block' }}>אין הוצאות מוגדרות ב־Buyz</span><span className="li-meta">כשיוגדרו שם, הן יופיעו כאן לבד</span></span></div>}

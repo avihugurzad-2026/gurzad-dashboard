@@ -68,7 +68,7 @@ export function Overview() {
           {canSee('home') && <FolderCard to="/home" title="בית" icon={Home} tone={TONE.home} value={d.hm.spent ? number(d.hm.spent) : undefined} bars={d.trend.map((t) => t.spent)}
             sub={d.hm.spent ? <>הוצאות {money(d.hm.spent)}</> : 'אין נתונים עדיין'} />}
           {canSee('business') && <FolderCard to="/business" title="עסקים" icon={Briefcase} tone={TONE.business} value={d.bizFlow.length ? number(d.bizProfit) : undefined} bars={d.biz[0]?.s.series.map((_, i) => d.biz.reduce((t, x) => t + x.mine[i], 0)) ?? []}
-            sub={d.bizFlow.length ? <>הרווח שלי {money(d.bizProfit)}</> : 'אין נתונים עדיין'} />}
+            sub={d.bizFlow.length ? <>{d.noPay ? 'הרווח שלי לפני שכר' : 'הרווח שלי'} {money(d.bizProfit)}</> : 'אין נתונים עדיין'} />}
           {canSee('invest') && <FolderCard to="/invest" title="השקעות" icon={Building2} tone={TONE.invest} value={d.pf.props.length ? number(d.pf.collected) : undefined} bars={d.rentBars}
             sub={d.pf.props.length ? <>שכירות {money(d.pf.collected)}</> : 'אין נתונים עדיין'} />}
           {canSee('meta_campaigns') && <FolderCard to="/meta-campaigns" title="קידום ממומן" icon={Megaphone} tone="var(--tone-ads)" sub="הקמפיינים במטא" />}
