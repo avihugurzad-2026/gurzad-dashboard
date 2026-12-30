@@ -112,7 +112,7 @@ export function staffPay(ops: OpsSnapshot, manual: Rec[], month: string): { amou
 export function moneyOf(s: State, bizId: string, vatRate: (date: string) => number) {
   const ops = opsOf(s, bizId);
   const buyzPay = Object.entries(ops?.expenses.payroll ?? {}).filter(([, v]) => v != null).map(([m]) => m);
-  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops), buyzPay };
+  return { ext: incomeFor(revenueOf(s, bizId), ops, vatRate), extExp: externalExpense(ops), buyzPay, buyzFull: Object.keys(ops?.expenses.full ?? {}) };
 }
 
 /** Monthly income before VAT: from the revenue API when connected, else from the Buyz database (invoices incl. VAT). */

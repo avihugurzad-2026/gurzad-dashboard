@@ -83,7 +83,8 @@ async function fullMonths(run: Run, sid: number, months: string[], end: string, 
       if (!rows.length || rows.some((r) => !Number.isFinite(r.total))) return;
       const add = (xs: typeof rows) => Math.round(xs.reduce((a, r) => a + r.total, 0));
       const pay = rows.filter((r) => r.kind === 'payroll');
-      if (!pay.length) return; // without staff pay the list is not full
+      // Buyz's own total has staff pay and paid marketing in it: without either row the list is not full.
+      if (!pay.length || !rows.some((r) => r.kind === 'marketing')) return;
       out[m] = { total: add(rows), pay: add(pay), rows };
     } catch { /* the query does not exist yet, or failed */ }
   };
