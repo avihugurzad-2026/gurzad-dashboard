@@ -1,3 +1,4 @@
+import { Logo } from '../ui/Logo';
 import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Fingerprint, Mail, ShieldCheck } from 'lucide-react';
@@ -71,7 +72,7 @@ export function Login() {
     <div className="login">
       <div className="login-art hero" style={{ borderRadius: 'var(--r-xl)' }}>
         <div className="row" style={{ gap: 10, fontWeight: 500, fontSize: 18 }}>
-          <span className="brand-mark" style={{ background: 'rgb(255 255 255 / .16)' }}><span /></span>גורזאד
+          <Logo size={40} />גורזאד
         </div>
         <div style={{ marginTop: 'auto' }}>
           <DotStrip values={[2, 3, 2, 4, 3, 5, 4, 3, 5, 4, 5, 3, 4, 5, 5, 4, 3, 4, 5, 4, 5, 5]} />

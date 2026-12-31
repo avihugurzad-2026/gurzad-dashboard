@@ -5,6 +5,8 @@ import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { initStore, onStoreError, useStoreReady } from './data/store';
 import { AppShell } from './layout/AppShell';
+import { hideSplash } from './lib/splash';
+import { Logo } from './ui/Logo';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 // Every area loads on first visit, so the app opens with only the overview's code (was one 550KB file).
@@ -48,6 +50,14 @@ function Gate() {
   useEffect(() => { onStoreError(() => toast('השמירה נכשלה והשינוי בוטל. בדוק את החיבור ונסה שוב.')); }, [toast]);
   useEffect(() => { if (user) void initStore().catch(() => toast('טעינת הנתונים נכשלה')); }, [user, toast]);
 
+  // Something to show (or a slow load): the opening animation makes way.
+  const settled = !loading && (!user || ready);
+  useEffect(() => {
+    if (settled) { void hideSplash(); return; }
+    const t = setTimeout(() => void hideSplash(), 8000);
+    return () => clearTimeout(t);
+  }, [settled]);
+
   if (loading) return <Splash />;
   if (!user) return <Login />;
   if (!ready) return <Splash />;
@@ -85,7 +95,7 @@ function Gate() {
 function Splash() {
   return (
     <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }} aria-busy="true" aria-label="טוען">
-      <div className="brand-mark" style={{ width: 56, height: 56, borderRadius: 18 }}><span className="pulse" style={{ background: 'var(--lime)' }} /></div>
+      <Logo size={64} className="logo-wait" />
     </div>
   );
 }

@@ -8,6 +8,7 @@
   --lime-soft: #F6F8B4;
   --on-lime: #12283A;
   --chrome: #12283A;
+  --logo: #12283A; /* the mark sits straight on the page: navy on light, lime on dark */
   --on-chrome: #F4F9FA;
   --slate: #5F8A99;
   --slate-soft: #A9C0C6;
@@ -129,7 +130,7 @@
     --surface: #17232B; --surface-2: #1F2D36; --surface-3: #2A3A45; --card-bg: rgb(28 43 53 / .72); --paper: #243540; --tone-ads: #F08DB6; --card-edge: rgb(255 255 255 / .06);
     --line: #283841; --line-strong: #3C4F5B;
     --ink: #EFF5F7; --ink-2: #B4C4CC; --ink-3: #93A6B0;
-    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45;
+    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45; --logo: var(--lime);
     --pos: #7FD6AE; --pos-bg: #15322A; --warn: #F2C063; --warn-bg: #3A2C12; --neg: #F58C80; --neg-bg: #3D1A16;
     --chart-1: #EFF5F7; --chart-2: #8FB0BD; --chart-3: #3C4F5B; --hatch: #567080;
     --tone-home: #6FD0BF; --tone-business: #8E97FF; --tone-invest: #B4A2FF; --cobalt: #8E97FF;
@@ -144,7 +145,7 @@
     --surface: #17232B; --surface-2: #1F2D36; --surface-3: #2A3A45; --card-bg: rgb(28 43 53 / .72); --paper: #243540; --tone-ads: #F08DB6; --card-edge: rgb(255 255 255 / .06);
     --line: #283841; --line-strong: #3C4F5B;
     --ink: #EFF5F7; --ink-2: #B4C4CC; --ink-3: #93A6B0;
-    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45;
+    --accent: #EFF5F7; --on-accent: #0D151B; --link: #EFF5F7; --focus: var(--lime); --chrome: #2A3A45; --logo: var(--lime);
     --pos: #7FD6AE; --pos-bg: #15322A; --warn: #F2C063; --warn-bg: #3A2C12; --neg: #F58C80; --neg-bg: #3D1A16;
     --chart-1: #EFF5F7; --chart-2: #8FB0BD; --chart-3: #3C4F5B; --hatch: #567080;
     --tone-home: #6FD0BF; --tone-business: #8E97FF; --tone-invest: #B4A2FF; --cobalt: #8E97FF;

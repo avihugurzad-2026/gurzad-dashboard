@@ -1,3 +1,4 @@
+import { Logo } from '../ui/Logo';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -122,7 +123,7 @@ export function AppShell() {
 
   return (
     <div className="app">
-      <nav className="brand" aria-label="ראשי"><NavLink to="/" className="brand-mark" aria-label="דף הבית"><span /></NavLink></nav>
+      <nav className="brand" aria-label="ראשי"><NavLink to="/" className="brand-mark" aria-label="דף הבית"><Logo /></NavLink></nav>
 
       <header className="topbar">
         <nav className="pill-nav" aria-label="תחומים">
@@ -137,7 +138,7 @@ export function AppShell() {
           })}
         </nav>
         <div className="show-sm" style={{ fontWeight: 500, fontSize: 17 }}>
-          <span className="row" style={{ gap: 10 }}><span className="brand-mark" style={{ width: 36, height: 36, borderRadius: 12 }}><span style={{ width: 11, height: 11 }} /></span>גורזאד</span>
+          <span className="row" style={{ gap: 10 }}><Logo size={30} />גורזאד</span>
         </div>
 
         <div className="topbar-actions">
@@ -205,7 +206,7 @@ export function AppShell() {
         <div className="page">
           {!inst.standalone && !inst.dismissed && (inst.canPrompt || isIOS) && loc.pathname === '/' && (
             <div className="install-bar show-sm-flex">
-              <span className="brand-mark" style={{ width: 40, height: 40, borderRadius: 13, flexShrink: 0 }}><span style={{ width: 12, height: 12 }} /></span>
+              <img src="/icons/icon-192.png" alt="" width={40} height={40} style={{ flexShrink: 0 }} />
               <span className="li-main"><b>להתקין כאפליקציה</b><span className="li-meta">מסך מלא והתראות לטלפון</span></span>
               <button className="btn btn-primary btn-sm" onClick={() => (inst.canPrompt ? void promptInstall() : setHow(true))}>{inst.canPrompt ? 'התקנה' : 'איך?'}</button>
               <button className="icon-btn" style={{ width: 36, height: 36, boxShadow: 'none', background: 'transparent', border: 0 }} aria-label="סגירה" onClick={dismissInstall}><X size={16} /></button>

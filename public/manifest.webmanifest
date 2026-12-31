@@ -10,7 +10,7 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#D6E7E9",
+  "background_color": "#12283A",
   "theme_color": "#D6E7E9",
   "categories": ["finance", "productivity"],
   "icons": [
