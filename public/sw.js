@@ -1,6 +1,6 @@
 /* Gurzad dashboard service worker: offline shell + push notifications.
    Data is never cached here (it is private and lives behind auth) — only the app shell and static assets. */
-const VERSION = 'gd-v1';
+const VERSION = 'gd-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

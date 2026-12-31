@@ -13,14 +13,48 @@
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%2312283A'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23EEF27A'/%3E%3C/svg%3E" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
     <title>גורזאד · ניהול</title>
+    <style>
+      /* Opening animation: three balls spin in, melt together and grow into the logo. Removed by src/lib/splash.ts. */
+      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #12283A; color: #EEF27A; transition: opacity .38s ease; }
+      #splash svg { width: min(38vw, 168px); height: auto; overflow: visible; transition: transform .42s cubic-bezier(.5, 0, .75, 0); }
+      #splash.out { opacity: 0; pointer-events: none; }
+      #splash.out svg { transform: scale(1.7); }
+      #splash g, #splash .sp-mark { transform-origin: 56px 56px; }
+      #splash circle { transform-box: fill-box; transform-origin: center; }
+      .sp-spin { animation: sp-spin 1.15s cubic-bezier(.3, .1, .15, 1) both; }
+      .sp-a, .sp-b, .sp-c { animation: 1.15s cubic-bezier(.6, 0, .2, 1) both; }
+      .sp-a { animation-name: sp-a; } .sp-b { animation-name: sp-b; } .sp-c { animation-name: sp-c; }
+      .sp-goo { animation: sp-off .01s linear 1.15s both; }
+      .sp-mark { animation: sp-on .01s linear 1.15s both; }
+      .sp-hole { animation: sp-hole .5s cubic-bezier(.3, 1.7, .5, 1) 1.05s both; }
+      .sp-pop { animation: sp-pop .6s cubic-bezier(.3, 1.5, .5, 1) 1.1s both, sp-wait 1.8s ease-in-out 2.1s infinite; }
+      @keyframes sp-spin { from { transform: rotate(-400deg); } to { transform: none; } }
+      @keyframes sp-a { 0% { transform: translate(27px, 7px) scale(0); } 30% { transform: translate(2px, -2px) scale(.42); } 100% { transform: none; } }
+      @keyframes sp-b { 0% { transform: translate(13px, 15px) scale(0); } 30% { transform: translate(8px, -20px) scale(.36); } 100% { transform: none; } }
+      @keyframes sp-c { 0% { transform: translate(-38px, 38px) scale(0); } 30% { transform: translate(-2px, 50px) scale(.62); } 100% { transform: none; } }
+      @keyframes sp-off { to { opacity: 0; } }
+      @keyframes sp-on { from { opacity: 0; } }
+      @keyframes sp-hole { from { transform: scale(0); } }
+      @keyframes sp-pop { 0% { transform: scale(.9); } 100% { transform: none; } }
+      @keyframes sp-wait { 50% { transform: scale(1.05); } }
+      @media (prefers-reduced-motion: reduce) { #splash *, #splash { animation: none !important; transition-duration: .01s; } #splash .sp-goo { opacity: 0; } #splash.out svg { transform: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"><div id="boot" style="min-height:100dvh;display:grid;place-items:center;background:#D6E7E9"><div style="width:56px;height:56px;border-radius:18px;background:#12283A;display:grid;place-items:center"><div style="width:16px;height:16px;border-radius:50%;background:#EEF27A"></div></div></div></div>
+    <div id="root"></div>
+    <div id="splash" aria-hidden="true"><svg viewBox="0 0 112 112">
+      <defs><filter id="sp-melt" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="4" /><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8.5" /></filter></defs>
+      <g class="sp-pop" fill="currentColor">
+        <g class="sp-goo" filter="url(#sp-melt)"><g class="sp-spin"><circle class="sp-a" cx="29" cy="83" r="29" /><circle class="sp-b" cx="43" cy="41" r="37" /><circle class="sp-c" cx="94" cy="18" r="18" /></g></g>
+        <path class="sp-mark" d="M6.58 64.60L4.94 66.81L3.84 68.58L2.62 70.95L1.83 72.87L1.01 75.41L0.40 78.19L0.13 80.25L0 82.91L0.13 85.75L0.40 87.81L0.96 90.42L1.57 92.41L2.55 94.88L3.84 97.42L4.94 99.18L6.53 101.33L8.43 103.44L9.95 104.86L12.03 106.52L13.76 107.67L16.09 108.97L17.98 109.82L20.67 110.77L23.25 111.42L25.30 111.76L27.96 111.98L30.04 111.98L32.87 111.74L35.67 111.22L38.23 110.49L40.18 109.76L42.59 108.62L44.39 107.58L45.96 106.52L48.05 104.86L49.44 103.57L50.74 102.19L51.95 100.72L53.16 99.03L54.16 97.42L55.38 95.05L56.11 93.30L56.72 91.50L57.22 89.67L57.60 87.81L57.87 85.75L57.98 83.86L57.98 80.82L58.08 79.75L58.49 78L59.02 76.66L59.92 75.10L60.57 74.25L61.31 73.46L62.41 72.53L64.62 71.02L66.54 69.54L68.22 68.06L69.94 66.36L70.87 65.33L72.30 63.59L73.13 62.48L74.37 60.61L75.09 59.42L76.14 57.44L76.74 56.19L77.59 54.12L78.38 51.82L79.01 49.49L79.49 47.11L79.82 44.83L80.17 43.44L80.55 42.43L81.03 41.46L81.60 40.54L82.25 39.68L83.26 38.65L84.68 37.56L85.94 36.86L87.62 36.22L88.67 35.98L90.10 35.81L91.18 35.81L93.91 36L96.26 35.85L97.42 35.67L98.74 35.36L100.25 34.88L101.34 34.43L103.43 33.33L104.41 32.68L105.49 31.85L106.37 31.07L107.47 29.93L108.91 28.07L109.54 27.08L110.18 25.88L111.07 23.70L111.67 21.42L111.96 19.09L111.99 17.50L111.92 16.32L111.55 14L110.88 11.74L109.91 9.59L108.68 7.59L107.20 5.76L105.49 4.14L104.41 3.32L103.43 2.67L101.34 1.57L99.14 0.75L98 0.45L96.44 0.17L94.09 0L91.74 0.14L89.43 0.59L87.57 1.19L85.43 2.17L83.59 3.32L81.76 4.80L80.14 6.51L78.34 8.83L77.58 9.60L76.74 10.28L75.53 11.06L74.23 11.68L72.86 12.12L71.45 12.38L70.37 12.45L68.93 12.38L67.87 12.20L66.82 11.92L65.81 11.54L64.84 11.06L62.46 9.53L60.36 8.33L58.35 7.34L56.12 6.40L53.82 5.62L51.31 4.95L48.94 4.48L46.54 4.17L44.12 4.02L40.67 4.07L38.08 4.33L35.69 4.73L33.34 5.28L31.02 5.99L28.76 6.85L25.64 8.33L24.42 9L22.52 10.19L20.40 11.70L18.67 13.12L17.64 14.06L16.06 15.64L15.12 16.67L13.70 18.40L12.87 19.52L11.63 21.38L10.91 22.58L9.86 24.55L9.26 25.81L8.40 27.88L7.93 29.19L6.99 32.51L6.69 33.87L6.33 36.08L6.17 37.46L6.02 39.70L6.02 42.30L6.30 45.74L6.69 48.13L6.99 49.49L7.57 51.65L8.68 55.06L8.94 56.50L9 57.96L8.81 59.77L8.32 61.53L7.55 63.19Z" />
+        <circle class="sp-hole" cx="43" cy="41" r="15.5" fill="#12283A" />
+      </g>
+    </svg></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
